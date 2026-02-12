@@ -1,0 +1,35 @@
+name: cite-on
+channels:
+  - anaconda
+  - defaults
+  - conda-forge
+dependencies:
+  - holoviews
+  - bokeh
+  - ipykernel
+  - keras-applications
+  - keras-preprocessing
+  - matplotlib
+  - numpy
+  - opencv
+  - pillow
+  - pip
+  - python
+  - scikit-image
+  - scikit-learn
+  - scipy
+  - tensorboard
+  - tensorflow
+  - tensorflow-base
+  - tensorflow-estimator
+  - tensorflow
+  - tqdm
+  - pip:
+    - imagecodecs
+    - keras
+    - keras-resnet
+    - pyyaml
+    - tifffile
+    - tiffile
+prefix: /opt/conda/envs/cite-on
+
