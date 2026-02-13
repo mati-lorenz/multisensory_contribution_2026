@@ -6,12 +6,12 @@ clear all; close all; clc;
 rng(1);
 
 tic;
-runName = 'subject397'; % name of the run, appearing in the results file name
+runName = 'new_results'; % name of the run, appearing in the results file name
 
 % Load data
 [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-params.mainPath     = fullfile(locscript, '..'); %'/Users/mlorenz/Documents/Projects/Ilaria';
-params.dataPath     = fullfile(params.mainPath,"0_data","external"); %'/Users/mlorenz/Documents/Projects/Ilaria/external';
+params.mainPath     = fullfile(locscript, '..'); 
+params.dataPath     = fullfile(params.mainPath,"0_data","external");
 params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 params.resultsPath  = fullfile(params.mainPath,'2_results');
@@ -34,7 +34,7 @@ sessions_to_skip = {'20220303','subject180';
     '20240627','subject395';
     '20240701','subject395';
     '20240702','subject395'};%
-subjects_to_skip = {'subject182', 'subject357','subject395','subject398'};%,'subject397'
+subjects_to_skip = {'subject182', 'subject357'};
 
 % Global parameters
 params.acquisitionRate = 30; %Hz
@@ -126,9 +126,7 @@ for bIdx = numel(batches)
         
         sessions.(bName).(subjName) = dir(fullfile(params.neuralPath,bName,subjName,'/2*'));
 
-        % if ~strcmp(subjName, 'subject398')
-        %     continue
-        % end
+
         for sessIdx = 1:numel(sessions.(bName).(subjName)) % Loop over sessions
             
             disp(['Computing ',bName,' ',subjName,' session ',num2str(sessIdx),'/',num2str(numel(sessions.(bName).(subjName)))]);
