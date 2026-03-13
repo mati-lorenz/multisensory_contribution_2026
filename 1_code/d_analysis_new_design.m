@@ -6,7 +6,7 @@ clear all; close all; clc;
 rng(1);
 
 tic;
-runName = 'new_results'; % name of the run, appearing in the results file name
+runName = 'new_design_results'; % name of the run, appearing in the results file name
 
 % Load data
 [locscript, ~, ~]   = fileparts(mfilename('fullpath'));

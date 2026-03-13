@@ -18,7 +18,7 @@ params.resultsPath = [params.mainPath,'/2_results'];
 addpath(genpath('/home/matias/Documents/Projects/MINT'))
 addpath(genpath(params.mainPath))
 addpath(genpath(params.dataPath))
-% rmpath(genpath('/Users/panz/Documents/Projects/Ilaria/text_discrimination/MINT_old'))
+
 
 
 % sessions to skip due to missing data or various issues

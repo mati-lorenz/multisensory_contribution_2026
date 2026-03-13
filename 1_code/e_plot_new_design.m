@@ -7,18 +7,17 @@
 % clearvars; close all; clc;
 
 %% -------------------- Config --------------------
-PATHS.main      = '/Users/mlorenz/Documents/Projects/texture_discrimination';
-PATHS.data      = fullfile(PATHS.main, 'empirical/0_data/external');
-PATHS.neural    = fullfile(PATHS.data, 'citeON_Results');
-PATHS.behavior  = fullfile(PATHS.data, 'Behavior_Data');
-PATHS.results   = fullfile(PATHS.main, '2_results');
+[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+params.mainPath     = fullfile(locscript, '..'); 
+params.dataPath     = fullfile(params.mainPath,"0_data","external");
+params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile(params.mainPath,'2_results');
 
-% RESULTS_FILE = fullfile(PATHS.results, 'results_improvednull_14-Aug-2025.mat');
-% RESULTS_FILE = fullfile(PATHS.results, 'results_improvednull_repltrim_19-Aug-2025.mat');
-RESULTS_FILE = fullfile(PATHS.results, 'results_improvednull_repltrim_22-Sep-2025.mat');
-% RESULTS_FILE = fullfile(PATHS.results, 'results_improvednull_repltrim_newbaseline_24-Oct-2025.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
 load(RESULTS_FILE);
-rt_data = load([params.resultsPath,'/results_improvednull_repltrim_halfsecondrt_29-Oct-2025.mat']);
+params.plotsPath  = fullfile(params.mainPath,'3_plots');
+
 
 % Groups & labels shown in plots
 experimental_groups = { ...
@@ -58,7 +57,7 @@ for subj = 1:numel(subjects)
 
     for sess = 1:numel(sessions_subj)
         sessLab = sessions_subj{sess};
-        if startsWith(sessLab,'sess20240723');disp('hola'); continue; end
+        if startsWith(sessLab,'sess20240723'); continue; end
         if strcmp(sessLab,'sess20240813_trim2'); continue; end
         if isfield(sessInfo.(subjLab).(sessLab),'condition')
             expCondition = sessInfo.(subjLab).(sessLab).condition;
@@ -108,7 +107,7 @@ for subj = 1:numel(subjects)
                 pooled_calcium_traces.(expCondition).PSTH.S1Sh = ...
                     cat(1, pooled_calcium_traces.(expCondition).PSTH.S1Sh, zeros(n_cells_here, n_time_here, n_shuffles));
 
-                pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition);  rt_data.sessInfo.(subjLab).(sessLab).mRT(:)];
+                pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition);  sessInfo.(subjLab).(sessLab).mRT(:)];
 
                 % Behavior performance per condition
                 if isfield(params,'remBaselineTrials') && params.remBaselineTrials
@@ -141,11 +140,17 @@ end
 %     plot_labels, time_axe, threshold_percentile, ...
 %     stim_on, stim_off, resp_on, resp_off);
 
-plotAllInfoPanelspure( ...
+% plotAllInfoPanelspure( ...
+%     experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
+%     plot_labels, time_axe, threshold_percentile, ...
+%     stim_on-1.5, stim_off-1.5, resp_on-1.5, resp_off-1.5, pooledRTs_condition);
+
+plotAllInfoPanelsFull( ...
     experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
     plot_labels, time_axe, threshold_percentile, ...
-    stim_on-1.5, stim_off-1.5, resp_on-1.5, resp_off-1.5, pooledRTs_condition);
+    stim_on-1.5, stim_off-1.5, resp_on-1.5, resp_off-1.5, pooledRTs_condition, params)
 
+%% =================== Helpers ===================
 %% =================== Helpers ===================
 function [pooled_i_sr, pooled_i_rc, pooled_ii, pooled_info_win, ...
     i_sr_session, i_rc_session, ii_session, info_win_session, ...
@@ -231,155 +236,131 @@ for k1 = 1:numel(fn1s)
 end
 end
 
-function plotInfoPanels(experimental_groups, plot_labels, ...
-    pooled_i_sr, pooled_i_rc, BP_condition, ...
-    time_axe, threshold_percentile, xLimits, yLimits, ...
-    stim_on, stim_off, resp_on, resp_off)
-figure('Position',[187,62,900,680],'Color','w');
-for expIdx = 1:numel(experimental_groups)
-    gl = experimental_groups{expIdx};
-    if iscell(gl); gl = gl{1}; end
-
-    % --- I(S;R)
-    subplot(2, numel(experimental_groups), expIdx); hold on;
-    tmpMEAN = mean(pooled_i_sr.(gl)(:,:,1),1);
-    tmpSh   = mean(mean(pooled_i_sr.(gl)(:,:,2:end),3),1);
-    tmpSEM  = std(pooled_i_sr.(gl)(:,:,1),[],1) / sqrt(size(pooled_i_sr.(gl),1));
-    y       = squeeze(tmpMEAN - mean(tmpSh(4:4:end)));
-
-    stim_start = stim_on * 30; % floor(size(time_axe,2) * stim_on / 6); % fallback if params not here
-    null_pool  = mean(pooled_i_sr.(gl)(:,1:stim_start,1),1);
-    sigPts     = squeeze(tmpMEAN) > prctile(null_pool, threshold_percentile);
-
-    shadedErrorBar(time_axe, y, ones(size(time_axe))*mean(tmpSEM(4:4:end)));
-    plot(time_axe, y, 'b'); plot(time_axe(sigPts), 0.12*ones(nnz(sigPts),1), 'bo');
-
-    yline(0,'--'); xline(stim_on,'r--'); xline(stim_off,'b--'); xline(resp_on,'k--'); xline(resp_off,'k--');
-    xlabel('Time [s]'); ylabel('[bits]'); ylim(yLimits); xlim(xLimits);
-    title(sprintf('%s I(S;R) - %d cells; avg BP=%.2f', ...
-        plot_labels{expIdx}, size(pooled_i_sr.(gl),1), mean(BP_condition.(gl),2)));
-
-    % --- I(R;C)
-    subplot(2, numel(experimental_groups), numel(experimental_groups)+expIdx); hold on;
-    tmpMEAN = mean(pooled_i_rc.(gl)(:,:,1),1);
-    tmpSh   = mean(mean(pooled_i_rc.(gl)(:,:,2:end),3),1);
-    tmpSEM  = std(pooled_i_rc.(gl)(:,:,1),[],1) / sqrt(size(pooled_i_rc.(gl),1));
-    y       = squeeze(tmpMEAN - mean(tmpSh(4:4:end)));
-
-    null_pool = mean(pooled_i_rc.(gl)(:,1:stim_start,1),1);
-    sigPts    = squeeze(tmpMEAN) > prctile(null_pool, threshold_percentile);
-
-    shadedErrorBar(time_axe, y, ones(size(time_axe))*mean(tmpSEM(4:4:end)));
-    plot(time_axe, y, 'r'); plot(time_axe(sigPts), 0.12*ones(nnz(sigPts),1), 'ro');
-
-    yline(0,'--'); xline(stim_on,'r--'); xline(stim_off,'b--'); xline(resp_on,'k--'); xline(resp_off,'k--');
-    xlabel('Time [s]'); ylabel('[bits]'); ylim(yLimits); xlim(xLimits);
-    title(sprintf('%s I(R;C) - %d cells; avg BP=%.2f', ...
-        plot_labels{expIdx}, size(pooled_i_rc.(gl),1), mean(BP_condition.(gl),2)));
-end
-sgtitle('Information over time per experimental condition');
-end
-
-function plotIntersectionPanels(experimental_groups, plot_labels, ...
-    pooled_ii, BP_condition, time_vec, threshold_percentile, xLimits)
-figure('Color','w'); tiledlayout('flow');
-for expIdx = 1:numel(experimental_groups)
-    gl = experimental_groups{expIdx}; if iscell(gl); gl = gl{1}; end
-    nexttile; hold on;
-
-    tmpMEAN = mean(pooled_ii.(gl)(:,:,1),1);
-    tmpSh   = mean(mean(pooled_ii.(gl)(:,:,2:end),3),1); tmpSh = tmpSh(4:4:end);
-    tmpSEM  = std(pooled_ii.(gl)(:,:,1),[],1) / sqrt(size(pooled_ii.(gl),1));
-
-    y = squeeze(tmpMEAN) - mean(tmpSh);
-    plot(time_vec, y, 'k'); shadedErrorBar(time_vec, y, squeeze(tmpSEM));
-
-    stim_start = 1.5 * 30; % floor(numel(time_vec) * 1.5 / 6);
-    null_pool  = mean(pooled_ii.(gl)(:,1:stim_start,1),1);
-    sigPts     = squeeze(tmpMEAN) > prctile(null_pool, threshold_percentile);
-    plot(time_vec(sigPts), 0.12*ones(nnz(sigPts),1), 'ko');
-
-    yline(0,'--'); xline(1.5,'r--'); xline(3,'b--'); xline(3.63,'k--'); xline(5.13,'k--');
-    xlabel('Time [s]'); ylabel('[bits]'); xlim(xLimits);
-    title(sprintf('%s II(S;R;C) - %d cells; avg BP=%.2f', ...
-        plot_labels{expIdx}, size(pooled_ii.(gl),1), mean(BP_condition.(gl),2)));
-end
-sgtitle('Intersection information over time per experimental condition');
-saveas(gcf,'intersection_new_design','eps');
-end
-
 function plotAllInfoPanels(experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
     plot_labels, time_axe, threshold_percentile, ...
     stim_on, stim_off, resp_on, resp_off)
+
 colors = [0.35,0.70,0.90; 0.90,0.60,0.0; 0.56,0.0,1.0]; % stim/choice/intersection
 
 figure('Position',[100,100,300*numel(experimental_groups),400],'Color','w');
-tl = tiledlayout(1, numel(experimental_groups), 'Padding','compact','TileSpacing','compact');
+tiledlayout(1, numel(experimental_groups), 'Padding','compact','TileSpacing','compact');
+
+% Shift time axis ONCE, outside the loop
+time_axe = time_axe - 1.5;
+
+idxAtOrAfter     = @(t) max(1, min(numel(time_axe), find(time_axe >= t, 1, 'first')));
+stim_start_frame = idxAtOrAfter(stim_on);
+start_bl = 16;
+
+% -------- Pre-pass: compute curves & global y-limits --------
+curves     = struct();
+global_min = +inf;
+global_max = -inf;
 
 for expIdx = 1:numel(experimental_groups)
     gl = experimental_groups{expIdx}; if iscell(gl); gl = gl{1}; end
+
+    stim_mean   = squeeze(mean(pooled_i_sr.(gl)(:,:,1),1));
+    choice_mean = squeeze(mean(pooled_i_rc.(gl)(:,:,1),1));
+    inter_mean  = squeeze(mean(pooled_ii.(gl)(:,:,1),1));
+
+    stim_bl   = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,1),'all');
+    choice_bl = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,1),'all');
+    inter_bl  = mean(pooled_ii.(gl)(:,start_bl:stim_start_frame,1),'all');
+
+    stim_mean   = stim_mean   - stim_bl;
+    choice_mean = choice_mean - choice_bl;
+    inter_mean  = inter_mean  - inter_bl;
+
+    nS = max(1, size(pooled_i_sr.(gl),1));
+    nC = max(1, size(pooled_i_rc.(gl),1));
+    nI = max(1, size(pooled_ii.(gl),1));
+    stim_sem   = squeeze(std(pooled_i_sr.(gl)(:,:,1),[],1)) / sqrt(nS);
+    choice_sem = squeeze(std(pooled_i_rc.(gl)(:,:,1),[],1)) / sqrt(nC);
+    inter_sem  = squeeze(std(pooled_ii.(gl)(:,:,1),[],1))   / sqrt(nI);
+
+    null_stim = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,2:end),1) - stim_bl;
+
+    curves(expIdx).gl          = gl;
+    curves(expIdx).stim_mean   = stim_mean;
+    curves(expIdx).choice_mean = choice_mean;
+    curves(expIdx).inter_mean  = inter_mean;
+    curves(expIdx).stim_sem    = stim_sem;
+    curves(expIdx).choice_sem  = choice_sem;
+    curves(expIdx).inter_sem   = inter_sem;
+    curves(expIdx).null_stim   = null_stim(:);
+
+    global_min = min(global_min, min([stim_mean-stim_sem, choice_mean-choice_sem, inter_mean-inter_sem]));
+    global_max = max(global_max, max([stim_mean+stim_sem, choice_mean+choice_sem, inter_mean+inter_sem]));
+end
+
+if ~isfinite(global_min) || ~isfinite(global_max) || global_min >= global_max
+    global_min = 0; global_max = 1;
+end
+pad = 0.06 * (global_max - global_min + eps);
+common_ylim = [global_min - pad, global_max + pad];
+
+% -------- Plot --------
+for expIdx = 1:numel(experimental_groups)
+    gl = curves(expIdx).gl;
     nexttile; hold on;
 
-    stim_start_frame = stim_on * 30; % floor(numel(time_axe) * stim_on / 6);
-    nCellsS = size(pooled_i_sr.(gl),1);
-    nCellsC = size(pooled_i_rc.(gl),1);
-    nCellsI = size(pooled_ii.(gl),1);
+    hStim   = shadedErrorBar(time_axe, curves(expIdx).stim_mean,   curves(expIdx).stim_sem,   {'Color',colors(1,:),'LineWidth',2}, true);
+    hChoice = shadedErrorBar(time_axe, curves(expIdx).choice_mean, curves(expIdx).choice_sem, {'Color',colors(2,:),'LineWidth',2}, true);
+    hInter  = shadedErrorBar(time_axe, curves(expIdx).inter_mean,  curves(expIdx).inter_sem,  {'Color',colors(3,:),'LineWidth',2}, true);
 
-    stim_mean = mean(pooled_i_sr.(gl)(:,:,1),1);
-    stim_sem  = std(pooled_i_sr.(gl)(:,:,1),[],1)/sqrt(max(nCellsS,1));
-    stim_sh   = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end),'all');
+    thr = prctile(curves(expIdx).null_stim, threshold_percentile);
+    sig_stim   = curves(expIdx).stim_mean   > thr;
+    sig_choice = curves(expIdx).choice_mean > thr;
+    sig_inter  = curves(expIdx).stim_mean > thr & curves(expIdx).choice_mean > thr & curves(expIdx).inter_mean > thr;
 
-    choice_mean = mean(pooled_i_rc.(gl)(:,:,1),1);
-    choice_sem  = std(pooled_i_rc.(gl)(:,:,1),[],1)/sqrt(max(nCellsC,1));
-    choice_sh   = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,2:end),'all');
+    ylim(common_ylim);
+    yl = ylim; yTop = yl(2); ySpan = yl(2)-yl(1);
+    plot(time_axe(sig_stim),   (yTop - 0.05*ySpan)*ones(nnz(sig_stim),  1), 'o', 'Color',colors(1,:), 'MarkerSize',5, 'LineWidth',1.2);
+    plot(time_axe(sig_choice), (yTop - 0.09*ySpan)*ones(nnz(sig_choice),1), 'o', 'Color',colors(2,:), 'MarkerSize',5, 'LineWidth',1.2);
+    plot(time_axe(sig_inter),  (yTop - 0.13*ySpan)*ones(nnz(sig_inter), 1), 'o', 'Color',colors(3,:), 'MarkerSize',5, 'LineWidth',1.2);
 
+    xStim = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5); xline(stim_off,'--','Color',[.3 .3 .3],'LineWidth',1.5);
+    xResp = xline(resp_on,  '--', 'Color',[.2 .7 .2], 'LineWidth',1.5); xline(resp_off,'--','Color',[.2 .7 .2],'LineWidth',1.5);
 
-    inter_mean = mean(pooled_ii.(gl)(:,:,1),1);
-    inter_sem  = std(pooled_ii.(gl)(:,:,1),[],1)/sqrt(max(nCellsI,1));
-    inter_sh   = mean(pooled_ii.(gl)(:,30:stim_start_frame,2:end),'all');
-
-    y_stim   = squeeze(stim_mean);   y_stim   = y_stim   - mean(y_stim(30:stim_start_frame));   %squeeze(stim_sh)   ; %
-    y_choice = squeeze(choice_mean); y_choice = y_choice - mean(y_choice(30:stim_start_frame)); %squeeze(choice_sh) ; %
-    y_inter  = squeeze(inter_mean);  y_inter  = y_inter  - mean(y_inter(30:stim_start_frame));  %squeeze(inter_sh)  ; %
-
-    null_stim = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end),1)-mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end),'all');
-
-    % curves
-    time_axe = time_axe-1.5;
-    hStim   = shadedErrorBar(time_axe, y_stim,   squeeze(stim_sem),   {'Color',colors(1,:), 'LineWidth',2}, true);
-    hChoice = shadedErrorBar(time_axe, y_choice, squeeze(choice_sem), {'Color',colors(2,:), 'LineWidth',2}, true);
-    hInter  = shadedErrorBar(time_axe, y_inter,  squeeze(inter_sem),  {'Color',colors(3,:), 'LineWidth',2}, true);
-
-    % significance markers (no legend entry needed)
-    sig_stim   = y_stim  > prctile(null_stim(:),  threshold_percentile);
-    sig_choice = y_choice> prctile(null_stim(:),  threshold_percentile);
-    sig_inter  = y_inter > prctile(null_stim(:),  threshold_percentile);
-    sig_inter  = sig_stim & sig_choice & sig_inter;
-    plot(time_axe(sig_stim),   0.108*ones(nnz(sig_stim),1),   'o', 'Color', colors(1,:), 'MarkerSize',5, 'LineWidth',1.2);
-    plot(time_axe(sig_choice), 0.104*ones(nnz(sig_choice),1), 'o', 'Color', colors(2,:), 'MarkerSize',5, 'LineWidth',1.2);
-    plot(time_axe(sig_inter),  0.100*ones(nnz(sig_inter),1),  'o', 'Color', colors(3,:), 'MarkerSize',5, 'LineWidth',1.2);
-
-    % window lines (use the "on" line as the legend representative)
-    xStim = xline(stim_on,'--','Color',[.3 .3 .3], 'LineWidth',1.5); xline(stim_off,'--','Color',[.3 .3 .3], 'LineWidth',1.5);
-    xResp = xline(resp_on,'--','Color',[.2 .7 .2], 'LineWidth',1.5); xline(resp_off,'--','Color',[.2 .7 .2], 'LineWidth',1.5);
-
-    % axes, etc.
+    xlim([-0.1, resp_off+0.1]);
+    grid on; box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
-    xlim([1,6]-1.5); ylim([-0.001,0.11]); grid on; box off;
-
-    % legend: **bind to actual handles**
-    if expIdx==1
-        legend([hStim.mainLine, hChoice.mainLine, hInter.mainLine, xStim, xResp], ...
-            {'Stimulus I(S;R)','Choice I(R;C)','Intersection II', ...
-            'Stimulus on/off','Response on/off'}, ...
-            'Location','northwest');
-    end
-
     title(plot_labels{expIdx});
+
+    if expIdx == 1
+        legend([hStim.mainLine, hChoice.mainLine, hInter.mainLine, xStim, xResp], ...
+            {'Stimulus I(S;R)','Choice I(R;C)','Intersection II','Stimulus on/off','Response on/off'}, ...
+            'Location','northwest');
+    else
+        yticklabels([]); ylabel([]);
+    end
 end
+
+% set(gcf,'Renderer','painters');
+% print(gcf,'-dsvg','all_info_new_design');
+% exportgraphics(gcf,'all_info_new_design.png','Resolution',300);
+
+% -------- Export --------
 set(gcf,'Renderer','painters');
-print(gcf,'-dsvg','all_info_new_design');
-exportgraphics(tl,'all_info_new_design.png','Resolution',300);
+set(findall(gcf,'-property','FontName'),  'FontName',  'Arial');
+set(findall(gcf,'-property','FontSize'),  'FontSize',  10);
+set(findall(gcf,'-property','FontUnits'), 'FontUnits', 'points');
+set(findall(gcf,'-property','Interpreter'),'Interpreter','none');
+
+w = 20; h = 10;
+set(gcf,'Units','centimeters','Position',[2 2 w h], ...
+        'PaperUnits','centimeters','PaperSize',[w h], ...
+        'PaperPosition',[0 0 w h],'PaperPositionMode','manual');
+
+% Save to explicit path
+savePath = '/home/matias/Documents/Projects/texture_discrimination/3_plots/mutual_info_traces';
+
+print(gcf, '-dpng', '-r300', [savePath '.png']);
+print(gcf, '-dsvg',          [savePath '.svg']);
+print(gcf, '-dpdf',          [savePath '.pdf']);
+
+disp(['Saved to: ' savePath]);
 end
 
 function plotAllInfoPanelspure( ...
@@ -398,6 +379,7 @@ tiledlayout(1, numel(experimental_groups), 'Padding','compact','TileSpacing','co
 % Helper to find first frame at/after a given time
 idxAtOrAfter = @(t) max(1, min(numel(time_axe), find(time_axe >= t, 1, 'first')));
 stim_start_frame = idxAtOrAfter(stim_on);
+start_bl = 16;
 
 % -------- Pre-pass: compute curves & SEMs, and global y-limits --------
 curves = struct();
@@ -411,15 +393,15 @@ for expIdx = 1:numel(experimental_groups)
     stim_mean   = squeeze(mean(pooled_i_sr.(gl)(:,:,1),1));   % I(S;R)
     choice_mean = squeeze(mean(pooled_i_rc.(gl)(:,:,1),1));   % I(R;C)
     inter_mean  = squeeze(mean(pooled_ii.(gl)(:,:,1),1));     % II
-    stim_bl     = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,1),'all');
-    choice_bl   = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,1),'all');
-    inter_bl    = mean(pooled_ii.(gl)(:,30:stim_start_frame,1),'all');
-    stim_sh     = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end),'all');
-    choice_sh   = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,2:end),'all');
-    inter_sh    = mean(pooled_ii.(gl)(:,30:stim_start_frame,2:end),'all');
-    stim_mean   = stim_mean   - stim_bl; % - stim_sh;   %
-    choice_mean = choice_mean - choice_bl; % - choice_sh; %
-    inter_mean  = inter_mean  - inter_bl; % - inter_sh;  %
+    stim_bl     = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,1),'all');
+    choice_bl   = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,1),'all');
+    inter_bl    = mean(  pooled_ii.(gl)(:,start_bl:stim_start_frame,1),'all');
+    stim_sh     = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,2:end),'all');
+    choice_sh   = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,2:end),'all');
+    inter_sh    = mean(pooled_ii.(gl)(:,start_bl:stim_start_frame,2:end),'all');
+    stim_mean   = stim_mean    - stim_bl;   % - stim_sh;   %
+    choice_mean = choice_mean  - choice_bl; % - choice_sh; %
+    inter_mean  = inter_mean   - inter_bl;  % - inter_sh;  %
  
     % SEMs over cells
     nS = max(1, size(pooled_i_sr.(gl),1));
@@ -435,13 +417,13 @@ for expIdx = 1:numel(experimental_groups)
     sem_SmI = sqrt(stim_sem.^2   + inter_sem.^2);
     sem_CmI = sqrt(choice_sem.^2 + inter_sem.^2);
 
-    y_SmIsh = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end) - ...
-        pooled_ii.(gl)(:,30:stim_start_frame,2:end),1);
-    y_SmIsh = y_SmIsh -   stim_bl + inter_bl; % - stim_sh + inter_sh;%
+    y_SmIsh = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,2:end) - ...
+        pooled_ii.(gl)(:,start_bl:stim_start_frame,2:end),1);
+    y_SmIsh = y_SmIsh  - stim_bl + inter_bl; %- stim_sh + inter_sh;% - 
 
-    y_CmIsh = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,2:end) - ...
-        pooled_ii.(gl)(:,30:stim_start_frame,2:end),1);
-    y_CmIsh = y_CmIsh - choice_bl + inter_bl; % - choice_sh + inter_sh;%
+    y_CmIsh = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,2:end) - ...
+        pooled_ii.(gl)(:,start_bl:stim_start_frame,2:end),1);
+    y_CmIsh = y_CmIsh  - choice_bl + inter_bl; %- choice_sh + inter_sh;%
 
     y_SmIsh = y_SmIsh(:);
     y_CmIsh = y_CmIsh(:);
@@ -462,6 +444,11 @@ for expIdx = 1:numel(experimental_groups)
 end
 
 % Nice padding; to force manual limits, replace the next line with e.g. [-0.01, 0.13]
+% Guard against degenerate limits
+if ~isfinite(global_min) || ~isfinite(global_max) || global_min >= global_max
+    global_min = 0;
+    global_max = 1;
+end
 pad = 0.06 * (global_max - global_min + eps);
 common_ylim = [global_min - pad, global_max + pad];
 
@@ -501,11 +488,11 @@ for expIdx = 1:numel(experimental_groups)
     %     'Color', colors(2,:), 'MarkerSize',5, 'LineWidth',1.2);
 
     % Use absolute values for a two-sided test
-    null_S = abs(curves(expIdx).y_SmIsh(:));  % vector of baseline/shuffle diffs (S−I)
-    null_C = abs(curves(expIdx).y_CmIsh(:));  % vector of baseline/shuffle diffs (C−I)
+    null_S = curves(expIdx).y_SmIsh(:);  % vector of baseline/shuffle diffs (S−I)
+    null_C = curves(expIdx).y_CmIsh(:);  % vector of baseline/shuffle diffs (C−I)
 
-    obs_S  = abs(curves(expIdx).y_SmI(:))';   % 1×T
-    obs_C  = abs(curves(expIdx).y_CmI(:))';   % 1×T
+    obs_S  = curves(expIdx).y_SmI(:)';   % 1×T
+    obs_C  = curves(expIdx).y_CmI(:)';   % 1×T
 
     NnullS = numel(null_S);
     NnullC = numel(null_C);
@@ -514,14 +501,18 @@ for expIdx = 1:numel(experimental_groups)
     p_S = arrayfun(@(v) (sum(null_S >= v) + 1) / (NnullS + 1), obs_S);
     p_C = arrayfun(@(v) (sum(null_C >= v) + 1) / (NnullC + 1), obs_C);
 
-    % --- FDR (BH) only inside the test window ---close a
-    alpha_q = 1 - threshold_percentile/100;
-    h_S = false(size(time_axe));
-    qS = p_S; %mafdr(p_S(win),'BHFDR',true);
-    h_S = qS < alpha_q;
-    h_C = false(size(time_axe));
-    qC = p_C; %mafdr(p_C(win),'BHFDR',true);
-    h_C = qC < alpha_q;
+    % --- FDR (BH)  ---
+    mask = (time_axe >= 0);% & (time_axe <= 1.6);   % choose your window (stim-aligned time)
+    q = 0.05;                             % FDR target (typical)
+    
+    h_S = false(size(p_S));
+    h_C = false(size(p_C));
+    
+    [hs, qS] = bh_fdr(p_S(mask), q, 'dep');
+    [hc, qC] = bh_fdr(p_C(mask), q, 'dep');
+    
+    h_S(mask) = hs;
+    h_C(mask) = hc;
 
     % --- plot markers using booleans ---
     yl = ylim; yTop = yl(2); ySpan = yl(2)-yl(1);
@@ -542,15 +533,251 @@ for expIdx = 1:numel(experimental_groups)
 
     % Legend on first panel only
     if expIdx == 1
-        legend([hSmI.mainLine, hCmI.mainLine, xStimOn, xRespOn, xMRT], ...
-            {'Pure Stimulus Information', 'Pure Choice Information', ...
-            'Stimulus on/off', 'Response on/off', 'Median Reaction Time'}, ...
-            'Location','northwest');
+        % legend([hSmI.mainLine, hCmI.mainLine, xStimOn, xRespOn, xMRT], ...
+        %     {'Pure Stimulus Information', 'Pure Choice Information', ...
+        %     'Stimulus on/off', 'Response on/off', 'Median Reaction Time'}, ...
+        %     'Location','northwest');
+    else
+        yticklabels([])
+        ylabel([])
     end
 end
 
+% --- Lock figure size (in cm or inches) ---
+w = 20;  % cm
+h = 9;   % cm
+
+set(gcf, 'Units','centimeters');
+set(gcf, 'Position',[2 2 w h]);           % on-screen size
+set(gcf, 'PaperUnits','centimeters');
+set(gcf, 'PaperSize',[w h]);             % PDF page size = figure size
+set(gcf, 'PaperPosition',[0 0 w h]);      % no margins
+set(gcf, 'PaperPositionMode','manual');
+
+% --- Fonts everywhere ---
+set(findall(gcf,'-property','FontName'),'FontName','Arial');
+
+% --- Vector renderer ---
 set(gcf,'Renderer','painters');
-print(gcf,'-dsvg','all_info_minus_intersection');
-exportgraphics(gcf,'all_info_minus_intersection.png','Resolution',300);
+
+print(gcf,'-dpdf','-painters','info_traces_with_delay.pdf');
+
+% Make sure fonts set *before* export
+set(findall(gcf,'-property','FontName'),'FontName','Arial'); % or Arial if available
+set(findall(gcf,'-property','FontUnits'),'FontUnits','points');        % avoid unit weirdness
+set(findall(gcf,'-property','FontSize'),'FontSize',10);                % pick a fixed size
+
+% Avoid TeX turning characters into paths in odd ways
+set(findall(gcf,'-property','Interpreter'),'Interpreter','none');
+
+exportgraphics(gcf, 'info_traces_with_delay2.pdf', ...
+    'ContentType','vector', ...
+    'BackgroundColor','white');   % or 'none'
+
+set(gcf,'Renderer','painters');
+print(gcf,'-dsvg','info_traces_with_delay');
+exportgraphics(gcf,'info_traces_with_delay.png','Resolution',300);
+end
+
+function plotAllInfoPanelsFull( ...
+    experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
+    plot_labels, time_axe, threshold_percentile, ...
+    stim_on, stim_off, resp_on, resp_off, pooled_rt, params)
+
+% Colors: [I(S;R); I(R;C); Pure Stimulus (S-I); Pure Choice (C-I)]
+colors = [0.20, 0.45, 0.80;   % I(S;R)   - dark blue
+          0.80, 0.20, 0.20;   % I(R;C)   - dark red
+          0.35, 0.70, 0.90;   % S-I      - light blue
+          0.90, 0.60, 0.00];  % C-I      - orange
+
+time_axe = time_axe - 1.5;
+figure('Position',[100,100,300*numel(experimental_groups),500],'Color','w');
+tiledlayout(1, numel(experimental_groups), 'Padding','compact','TileSpacing','compact');
+
+idxAtOrAfter     = @(t) max(1, min(numel(time_axe), find(time_axe >= t, 1, 'first')));
+stim_start_frame = idxAtOrAfter(stim_on);
+start_bl = 16;
+
+% -------- Pre-pass --------
+curves     = struct();
+global_min = +inf;
+global_max = -inf;
+
+for expIdx = 1:numel(experimental_groups)
+    gl = experimental_groups{expIdx}; if iscell(gl); gl = gl{1}; end
+    medianRT_condition.(gl) = median(pooled_rt.(gl));
+
+    % Means over cells (dim 1), real data (dim 3, index 1)
+    stim_mean   = squeeze(mean(pooled_i_sr.(gl)(:,:,1),1));
+    choice_mean = squeeze(mean(pooled_i_rc.(gl)(:,:,1),1));
+    inter_mean  = squeeze(mean(pooled_ii.(gl)(:,:,1),1));
+
+    % Baselines (pre-stim window)
+    stim_bl   = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,1),'all');
+    choice_bl = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,1),'all');
+    inter_bl  = mean(pooled_ii.(gl) (:,start_bl:stim_start_frame,1),'all');
+
+    stim_mean   = stim_mean   - stim_bl;
+    choice_mean = choice_mean - choice_bl;
+    inter_mean  = inter_mean  - inter_bl;
+
+    % SEMs over cells
+    nS = max(1, size(pooled_i_sr.(gl),1));
+    nC = max(1, size(pooled_i_rc.(gl),1));
+    nI = max(1, size(pooled_ii.(gl), 1));
+    stim_sem   = 1.96 * squeeze(std(pooled_i_sr.(gl)(:,:,1),[],1)) / sqrt(nS);
+    choice_sem = 1.96 * squeeze(std(pooled_i_rc.(gl)(:,:,1),[],1)) / sqrt(nC);
+    inter_sem  = 1.96 * squeeze(std(pooled_ii.(gl) (:,:,1),[],1)) / sqrt(nI);
+
+    % Pure (difference) curves
+    y_SmI   = stim_mean   - inter_mean;
+
+    y_SmI(y_SmI<0) = 0;
+    stim_mean(stim_mean<0) = 0;
+    choice_mean(choice_mean<0) = 0;
+    sem_SmI = sqrt(stim_sem.^2   + inter_sem.^2);
+    sem_CmI = sqrt(choice_sem.^2 + inter_sem.^2);
+
+    % Shuffle null distributions (pre-stim window, all shuffles)
+    % --- for raw I(S;R) and I(R;C)
+    y_Ssh = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,2:end), 1);
+    y_Ssh = y_Ssh - stim_bl;
+    y_Csh = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,2:end), 1);
+    y_Csh = y_Csh - choice_bl;
+
+    % --- for pure differences
+    y_SmIsh = mean(pooled_i_sr.(gl)(:,start_bl:stim_start_frame,2:end) - ...
+                   pooled_ii.(gl) (:,start_bl:stim_start_frame,2:end), 1);
+    y_SmIsh = y_SmIsh - stim_bl + inter_bl;
+    y_CmIsh = mean(pooled_i_rc.(gl)(:,start_bl:stim_start_frame,2:end) - ...
+                   pooled_ii.(gl) (:,start_bl:stim_start_frame,2:end), 1);
+    y_CmIsh = y_CmIsh - choice_bl + inter_bl;
+
+    % Store
+    curves(expIdx).gl        = gl;
+    curves(expIdx).y_S       = stim_mean;
+    curves(expIdx).y_C       = choice_mean;
+    curves(expIdx).sem_S     = stim_sem;
+    curves(expIdx).sem_C     = choice_sem;
+    curves(expIdx).y_SmI     = y_SmI;
+    curves(expIdx).sem_SmI   = sem_SmI;
+    curves(expIdx).sem_CmI   = sem_CmI;
+    curves(expIdx).null_S    = y_Ssh(:);
+    curves(expIdx).null_C    = y_Csh(:);
+    curves(expIdx).null_SmI  = y_SmIsh(:);
+    curves(expIdx).null_CmI  = y_CmIsh(:);
+
+    % Global y range across all four curves + SEM bands
+    all_lo = [stim_mean - stim_sem; choice_mean - choice_sem; ...
+              y_SmI - sem_SmI];
+    all_hi = [stim_mean + stim_sem; choice_mean + choice_sem; ...
+              y_SmI + sem_SmI];
+    global_min = min(global_min, min(all_lo, [],"all"));
+    global_max = max(global_max, max(all_hi, [],"all"));
+end
+
+pad        = 0.06 * (global_max - global_min + eps);
+common_ylim = [global_min - pad, global_max + pad];
+
+% -------- Plot --------
+for expIdx = 1:numel(experimental_groups)
+    gl = curves(expIdx).gl;
+    nexttile; hold on;
+
+    mkEB = @(y, sem) [sem(:)'; min(sem(:)', y(:)')];  % upper=sem, lower=clamped to not go below 0
+
+    hSmI = shadedErrorBar(time_axe, curves(expIdx).y_SmI, mkEB(curves(expIdx).y_SmI, 1.96*curves(expIdx).sem_SmI), {'Color',colors(3,:),'LineWidth',2},   true);
+    hS   = shadedErrorBar(time_axe, curves(expIdx).y_S, mkEB(curves(expIdx).y_S, 1.96*curves(expIdx).sem_S),   {'Color',colors(1,:),'LineWidth',1.5}, true);
+    hC   = shadedErrorBar(time_axe, curves(expIdx).y_C, mkEB(curves(expIdx).y_C, 1.96*curves(expIdx).sem_C),   {'Color',colors(2,:),'LineWidth',1.5}, true);
+    % --- Raw curves
+    % hS   = shadedErrorBar(time_axe, curves(expIdx).y_S, 1.96*curves(expIdx).sem_S,   {'Color',colors(1,:),'LineWidth',1.5}, true);
+    % hC   = shadedErrorBar(time_axe, curves(expIdx).y_C, 1.96*curves(expIdx).sem_C,   {'Color',colors(2,:),'LineWidth',1.5}, true);
+    % --- Pure curves
+    % hSmI = shadedErrorBar(time_axe, curves(expIdx).y_SmI, curves(expIdx).sem_SmI, {'Color',colors(3,:),'LineWidth',2},   true);
+    % hCmI = shadedErrorBar(time_axe, curves(expIdx).y_CmI, curves(expIdx).sem_CmI, {'Color',colors(4,:),'LineWidth',2},   true);
+
+    % --- One-tailed empirical p-values: P(null >= obs)
+    obs_S   = curves(expIdx).y_S(:)';
+    obs_C   = curves(expIdx).y_C(:)';
+    obs_SmI = curves(expIdx).y_SmI(:)';
+
+    null_S   = curves(expIdx).null_S;
+    null_C   = curves(expIdx).null_C;
+    null_SmI = curves(expIdx).null_SmI;
+
+    Nn_S   = numel(null_S);
+    Nn_C   = numel(null_C);
+    Nn_SmI = numel(null_SmI);
+
+    % One-tailed (upper): P(null >= obs)
+    p_S   = arrayfun(@(v) (sum(null_S   >= v) + 1) / (Nn_S   + 1), obs_S);
+    p_C   = arrayfun(@(v) (sum(null_C   >= v) + 1) / (Nn_C   + 1), obs_C);
+    p_SmI = arrayfun(@(v) (sum(null_SmI >= v) + 1) / (Nn_SmI + 1), obs_SmI);
+
+    % --- BH-FDR (post-stimulus window only)
+    mask = time_axe >= 0;
+    q    = 0.05;
+
+    h_S   = false(size(p_S));
+    h_C   = false(size(p_C));
+    h_SmI = false(size(p_SmI));
+    
+    [hs,  ~] = bh_fdr(p_S(mask),   q, 'dep');
+    [hc,  ~] = bh_fdr(p_C(mask),   q, 'dep');
+    [hsi, ~] = bh_fdr(p_SmI(mask), q, 'dep');
+
+    h_S(mask)   = hs;
+    h_C(mask)   = hc;
+    h_SmI(mask) = hsi;
+
+    % --- Significance markers (staggered vertically near top)
+    ylim(common_ylim);
+    yl = ylim; yTop = yl(2); ySpan = yl(2) - yl(1);
+    offsets = [0.05, 0.09, 0.13, 0.17];  % fraction below yTop
+
+    plot(time_axe(h_S),   (yTop - offsets(1)*ySpan) * ones(nnz(h_S),  1), 'o', 'Color', colors(1,:), 'MarkerSize',4, 'LineWidth',1.0);
+    plot(time_axe(h_C),   (yTop - offsets(2)*ySpan) * ones(nnz(h_C),  1), 'o', 'Color', colors(2,:), 'MarkerSize',4, 'LineWidth',1.0);
+    plot(time_axe(h_SmI), (yTop - offsets(3)*ySpan) * ones(nnz(h_SmI),1), 'o', 'Color', colors(3,:), 'MarkerSize',4, 'LineWidth',1.0);
+    % plot(time_axe(h_CmI), (yTop - offsets(4)*ySpan) * ones(nnz(h_CmI),1), 'o', 'Color', colors(4,:), 'MarkerSize',4, 'LineWidth',1.0);
+
+    % --- Event lines
+    xStimOn  = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
+                xline(stim_off,'--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
+    xRespOn  = xline(resp_on,  ':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
+                xline(resp_off,':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
+    xMRT     = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+
+    xlim([stim_on - 0.1, resp_off + 0.1]);
+    grid on; box off;
+    xlabel('Time [s]'); ylabel('Information [bits]');
+    title(plot_labels{expIdx});
+
+    % --- Legend on first panel only
+    if expIdx == 1
+        legend([hS.mainLine, hC.mainLine, hSmI.mainLine, xStimOn, xRespOn, xMRT], ...
+            {'I(S;R)', 'I(R;C)', 'Pure Stimulus [I(S;R)−II]',  ...
+             'Stim on/off', 'Resp on/off', 'Median RT'}, ...
+            'Location','northwest');
+    else
+        yticklabels([]); ylabel([]);
+    end
+end
+
+% -------- Export --------
+set(gcf,'Renderer','painters');
+set(findall(gcf,'-property','FontName'),  'FontName',  'Arial');
+set(findall(gcf,'-property','FontSize'),  'FontSize',  10);
+set(findall(gcf,'-property','FontUnits'), 'FontUnits', 'points');
+set(findall(gcf,'-property','Interpreter'),'Interpreter','none');
+
+w = 20; h = 10;
+set(gcf,'Units','centimeters','Position',[2 2 w h], ...
+        'PaperUnits','centimeters','PaperSize',[w h], ...
+        'PaperPosition',[0 0 w h],'PaperPositionMode','manual');
+
+plot_filename = [params.plotsPath, 'info_full_new_design'];
+print(gcf,'-dsvg',plot_filename);
+exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
+exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
 
 end
