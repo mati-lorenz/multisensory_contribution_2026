@@ -1,0 +1,278 @@
+% Script to plot Zanchi analysis results
+
+clear all; close all;
+set(groot, 'defaultTextFontName', 'Arial');
+set(groot, 'defaultAxesFontName', 'Arial');
+set(groot, 'defaultLegendFontName', 'Arial');
+% Load results
+[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+params.mainPath     = fullfile(locscript, '..'); 
+params.dataPath     = fullfile(params.mainPath,"0_data","external");
+params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile(params.mainPath,'2_results');
+
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
+load(RESULTS_FILE);
+params.plotsPath  = fullfile(params.mainPath,'3_plots');
+
+
+%% Pooling info results across sessions
+clear pooled_i_sr pooled_i_rc experimental_groups
+
+pooled_i_sr = [];
+pooled_i_rc = [];
+pooled_ii = [];
+
+pooled_calcium_traces = [];
+pooledRTs = [];
+
+time_axe = params.times; 
+% experimental_groups = {'pre','expertWithWhiskers','trim',{'fan','expertWithWhiskersfan'},'trimfan','trimmmz'}; % Experimental conditions that we want to pool and plot
+experimental_groups = {'expertWithWhiskers','trim',{'fan','expertWithWhiskersfan'},'trimfan','trimmmz'}; % Experimental conditions that we want to pool and plot
+
+% plot_labels = {'Pre-expert','Expert','Trim','Fan','Trim + fan','Trim + mmz'};
+plot_labels =  {'eW', 'eWTrim', 'eW + fan ipsi','eWTrim + fan ipsi', 'eWTrim + mmz'};
+
+
+for expIdx = 1:numel(experimental_groups)
+    groupLabel = experimental_groups{expIdx};
+    if iscell(groupLabel)
+        groupLabel = groupLabel{1};
+    end
+    
+    pooled_calcium_traces.(groupLabel).PSTH.S0 = [];
+    pooled_calcium_traces.(groupLabel).PSTH.S1 = [];
+    pooled_calcium_traces.(groupLabel).PSTH.S0Sh = [];
+    pooled_calcium_traces.(groupLabel).PSTH.S1Sh = [];
+    BP_condition.(groupLabel) = [];
+    pooledRTs_condition.(groupLabel) = [];
+end
+
+n_shuffles = 50;
+% pool information resulta within condition (pool neurons)
+subjects = fieldnames(calcium_traces);
+for subj = 1:numel(subjects)
+    subjLab = subjects{subj};
+    sessions_subj =  fieldnames(calcium_traces.(subjLab));
+    for sess = 1:numel(sessions_subj)
+        sessLab = sessions_subj{sess};
+        if startsWith(sessLab, 'sess20240723')
+            disp('hola')
+            continue
+        end
+        if strcmp(sessLab, 'sess20240813_trim2')
+                continue
+        end
+        disp(datetime('now','TimeZone','local','Format','HH:mm:ss.SSS'))
+        if isfield(sessInfo.(subjLab).(sessLab),'condition')
+            expCondition = sessInfo.(subjLab).(sessLab).condition;
+            
+            if sum(strcmp([experimental_groups{:}],expCondition)) > 0
+                if strcmp(expCondition,'expertWithWhiskersfan')
+                    expCondition = 'fan';
+                end
+                disp(expCondition)
+
+
+                s0idx = calcium_traces.(subjLab).(sessLab).idx.S0;
+                s1idx = calcium_traces.(subjLab).(sessLab).idx.S1;
+
+                tmpPSTH_S0 = mean(calcium_traces.(subjLab).(sessLab).dF_F0(:,:,s0idx),3);
+                pooled_calcium_traces.(expCondition).PSTH.S0 = cat(1,pooled_calcium_traces.(expCondition).PSTH.S0,tmpPSTH_S0);
+                tmpPSTH_S1 = mean(calcium_traces.(subjLab).(sessLab).dF_F0(:,:,s1idx),3);
+                pooled_calcium_traces.(expCondition).PSTH.S1 = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1,tmpPSTH_S1);
+
+                
+                tmpPSTH_S0Sh = zeros(size(tmpPSTH_S0,1), size(tmpPSTH_S0,2), n_shuffles);
+                tmpPSTH_S1Sh = zeros(size(tmpPSTH_S1,1), size(tmpPSTH_S1,2), n_shuffles);
+                all_indices = [squeeze(s0idx); squeeze(s1idx)];
+                all_shuffled_indices = arrayfun(@(x) randperm(length(all_indices)), 1:n_shuffles, 'UniformOutput', false);
+                dff0 = calcium_traces.(subjLab).(sessLab).dF_F0;
+                
+                parfor is =1:n_shuffles
+                    all_shuffled = all_shuffled_indices{is}; %randperm(length(all_indices));
+                    s0idxsh = all_shuffled(1:length(s0idx));
+                    s1idxsh = all_shuffled(length(s0idx)+1:end);
+                    tmpPSTH_S0Sh(:,:,is) = mean(dff0(:,:,s0idxsh),3);
+                    tmpPSTH_S1Sh(:,:,is) = mean(dff0(:,:,s1idxsh),3);
+                end
+
+                pooled_calcium_traces.(expCondition).PSTH.S0Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S0Sh,tmpPSTH_S0Sh);
+                pooled_calcium_traces.(expCondition).PSTH.S1Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1Sh,tmpPSTH_S1Sh);
+
+                pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition)  sessInfo.(subjLab).(sessLab).mRT(:)'];
+
+                if params.remBaselineTrials
+                    BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performanceNoBaseline];
+                else
+                    BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performance];
+                end
+                
+            end
+        end
+    end
+end
+
+
+
+
+
+%% Plot Neural Results - Conditional PSTHs (Tight Layout + Shared Y-Axis + Clean Y-Labels)
+
+% Parameters
+xLimits = [-1, 3.63+.1]; % seconds
+TW_start = 1.5-1.5;
+stim_start_frame = floor(params.tFrames * 1.5 / params.trial_duration);
+time_axe = params.times-1.5;
+threshold_percentile = 99.9;
+
+% Colors
+color_S0   = [0.8 0.1 0.1];   % red
+color_S1   = [0.1 0.2 0.9];   % blue
+color_stim = [0.5 0.5 0.5];   % gray
+color_resp = [0.2 0.7 0.2];   % green
+lineWidth  = 2;
+
+% Figure and layout
+figPSTH_andDiff = figure('Color', 'w', 'Position', [200, 200, 1200, 600]);
+t = tiledlayout(2, numel(experimental_groups), 'TileSpacing', 'compact', 'Padding', 'compact');
+
+% Compute y-axis limits
+ymin = inf; ymax = -inf;
+yminDiff = inf; ymaxDiff = -inf;
+
+for expIdx = 1:numel(experimental_groups)
+    groupLabel = experimental_groups{expIdx};
+    if iscell(groupLabel); groupLabel = groupLabel{1}; end
+
+    S0 = pooled_calcium_traces.(groupLabel).PSTH.S0*100;
+    S1 = pooled_calcium_traces.(groupLabel).PSTH.S1*100;
+    diffTr = S1 - S0;
+
+    tmpmeanAll = [mean(S0,1); mean(S1,1)];
+    tmpDiffmean = mean(diffTr,1);
+
+    ymin = min([ymin, min(tmpmeanAll(:))]);
+    ymax = max([ymax, max(tmpmeanAll(:))]);
+
+    yminDiff = min([yminDiff, min(tmpDiffmean(:))]);
+    ymaxDiff = max([ymaxDiff, max(tmpDiffmean(:))]);
+end
+
+yRange     = [-4, 4];
+yRangeDiff = [-4, 1 ];  % Fixed top
+
+% Store axes for linking
+axPSTH = gobjects(1, numel(experimental_groups));
+axDiff = gobjects(1, numel(experimental_groups));
+
+% Plotting
+for expIdx = 1:numel(experimental_groups)
+    groupLabel = experimental_groups{expIdx};
+    if iscell(groupLabel); groupLabel = groupLabel{1}; end
+
+    medianRT = prctile(pooledRTs_condition.(groupLabel), 50);
+    TW_end = TW_start + medianRT;
+
+    
+
+    % --- PSTH Panel ---
+    axPSTH(expIdx) = nexttile(expIdx); hold on;
+    S0 = pooled_calcium_traces.(groupLabel).PSTH.S0*100;
+    S1 = pooled_calcium_traces.(groupLabel).PSTH.S1*100;
+    S0Sh = pooled_calcium_traces.(groupLabel).PSTH.S0Sh*100;
+    S1Sh = pooled_calcium_traces.(groupLabel).PSTH.S1Sh*100;
+    mS0 = mean(S0,1); semS0 = std(S0)/sqrt(size(S0,1));
+    mS1 = mean(S1,1); semS1 = std(S1)/sqrt(size(S1,1));
+% --- Difference Panel ---
+    diffTr = S1 - S0;
+    diffSh = S1Sh(:,15:stim_start_frame,:)  - S0Sh(:,15:stim_start_frame,:);
+    mDiff = mean(diffTr,1); semDiff = std(diffTr)/sqrt(size(diffTr,1));
+
+
+    baselineMean = mean(diffSh,1);
+    nullDist = baselineMean(:);
+    N_null   = numel(baselineMean);
+    p_diff   = arrayfun(@(v) (sum(abs(nullDist) >= abs(v)) + 1) / (N_null + 1), mDiff);
+
+
+    % BH-FDR over response window only
+    mask = (time_axe >= 2.13) & (time_axe <= 3.63);
+    q_fdr = 0.05;
+    h_diff = false(size(p_diff));
+    [h_sig, ~] = bh_fdr(p_diff(mask), q_fdr, 'dep');
+    h_diff(mask) = h_sig;
+    sigPts = h_diff;
+
+    h1 = shadedErrorBar(time_axe, mS0, semS0, {'Color', color_S0, 'LineWidth', lineWidth});
+    h2 = shadedErrorBar(time_axe, mS1, semS1, {'Color', color_S1, 'LineWidth', lineWidth});
+    plot(time_axe(sigPts), 3*ones(1,nnz(sigPts)), 'ko', 'MarkerSize',4, 'MarkerFaceColor','k');
+
+    x1=xline(1.5-1.5, 'Color', color_stim, 'LineWidth', 1.5);
+    x2=xline(3-1.5, 'Color', color_stim, 'LineWidth', 1.5);
+    x3=xline(3.63-1.5, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    x4=xline(3.63, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    yline(0, 'k--');
+
+    xlabel('Time [s]');
+    if expIdx == 1
+        ylabel('\DeltaF/F_0  [%]');
+    else
+        set(gca, 'YTickLabel', []);
+    end
+    title([plot_labels{expIdx}, ', ', num2str(size(S0,1)), ' cells']);
+    xlim(xLimits); %ylim(yRange);
+    set(gca, 'FontSize', 11); box off;
+
+    if expIdx == 1
+        legend([h1.mainLine, h2.mainLine x1 x3], 'No-go', 'Go', 'Stim. window', 'Resp. window', ...
+            'Location', 'best', 'FontSize', 9);
+    end
+
+    % --- Difference Panel ---
+    axDiff(expIdx) = nexttile(expIdx + numel(experimental_groups)); hold on;
+    % diffTr = S1 - S0;
+    % diffSh = S1Sh(:,15:stim_start_frame,:)  - S0Sh(:,15:stim_start_frame,:);
+    % mDiff = mean(diffTr,1); semDiff = std(diffTr)/sqrt(size(diffTr,1));
+
+    shadedErrorBar(time_axe, mDiff, semDiff, {'Color', 'k', 'LineWidth', lineWidth});
+
+    % baselinemedian = mean(diffSh,1);
+    % thrLow = prctile(baselinemedian(:), 100 - threshold_percentile);
+    % thrHigh = prctile(baselinemedian(:), threshold_percentile);
+    % thrabs = prctile(abs(baselinemedian(:)), threshold_percentile);
+    % sigPts = (mDiff < thrLow) | (mDiff > thrHigh);
+    % sigPts = abs(mDiff)>thrabs;
+    plot(time_axe(sigPts), ones(1, sum(sigPts)), 'ko', ...
+        'MarkerSize', 4, 'MarkerFaceColor', 'k');
+
+    x1=xline(1.5-1.5, 'Color', color_stim, 'LineWidth', 1.5);
+    x2=xline(3-1.5, 'Color', color_stim, 'LineWidth', 1.5);
+    x3=xline(3.63-1.5, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    x4=xline(3.63, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    yline(0, 'k--');
+
+    xlabel('Time [s]');
+    if expIdx == 1
+        ylabel('Go - No-go [%]');
+    else
+        set(gca, 'YTickLabel', []);
+    end
+    title(['\DeltaF/F_0 diff, ', num2str(size(S1,1)), ' cells']);
+    xlim(xLimits); %ylim(yRangeDiff);
+    set(gca, 'FontSize', 11); box off;
+end
+
+% Link axes across each row
+linkaxes(axPSTH, 'y');
+linkaxes(axDiff, 'y');
+
+% Overall title
+title(t, 'Conditional PSTHs and Differences', 'FontSize', 16, 'FontWeight', 'bold');
+set(gcf, 'Renderer', 'painters');
+plot_filename = [params.plotsPath, 'info_full_new_design'];
+print(gcf,'-dsvg',plot_filename);
+exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
+exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
+
