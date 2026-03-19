@@ -231,18 +231,9 @@ for expIdx = 1:numel(experimental_groups)
 
     % --- Difference Panel ---
     axDiff(expIdx) = nexttile(expIdx + numel(experimental_groups)); hold on;
-    % diffTr = S1 - S0;
-    % diffSh = S1Sh(:,15:stim_start_frame,:)  - S0Sh(:,15:stim_start_frame,:);
-    % mDiff = mean(diffTr,1); semDiff = std(diffTr)/sqrt(size(diffTr,1));
-
+    
     shadedErrorBar(time_axe, mDiff, semDiff, {'Color', 'k', 'LineWidth', lineWidth});
 
-    % baselinemedian = mean(diffSh,1);
-    % thrLow = prctile(baselinemedian(:), 100 - threshold_percentile);
-    % thrHigh = prctile(baselinemedian(:), threshold_percentile);
-    % thrabs = prctile(abs(baselinemedian(:)), threshold_percentile);
-    % sigPts = (mDiff < thrLow) | (mDiff > thrHigh);
-    % sigPts = abs(mDiff)>thrabs;
     plot(time_axe(sigPts), ones(1, sum(sigPts)), 'ko', ...
         'MarkerSize', 4, 'MarkerFaceColor', 'k');
 
