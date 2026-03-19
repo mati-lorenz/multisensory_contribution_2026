@@ -141,7 +141,6 @@ end
 TW_start = 1.5;
 stim_start_frame = floor(params.tFrames * TW_start / params.trial_duration);
 time_axe = params.times;
-threshold_percentile = 99.9;
 
 TW_start = 0;
 TW_end = 1.5;
@@ -209,12 +208,6 @@ for expIdx = 1:numel(experimental_groups)
     nullDist = baselineMean(:);
     N_null   = numel(baselineMean);
     p_diff   = arrayfun(@(v) (sum(abs(nullDist) >= abs(v)) + 1) / (N_null + 1), mDiff);
-
-    % thrLow = prctile(baselineMean(:), 100 - threshold_percentile);
-    % thrHigh = prctile(baselineMean(:), threshold_percentile);
-    % thrabs = prctile(abs(baselineMean(:)), threshold_percentile);
-    % sigPts = (mDiff < thrLow) | (mDiff > thrHigh);
-    % sigPts = abs(mDiff)>thrabs;
 
     % BH-FDR over post-stimulus window only
     mask = (time_axe >= TW_start) & (time_axe <= 1.5);

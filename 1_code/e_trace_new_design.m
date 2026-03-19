@@ -125,7 +125,6 @@ xLimits = [-1, 3.63+.1]; % seconds
 TW_start = 1.5-1.5;
 stim_start_frame = floor(params.tFrames * 1.5 / params.trial_duration);
 time_axe = params.times-1.5;
-threshold_percentile = 99.9;
 
 % Colors
 color_S0   = [0.8 0.1 0.1];   % red
@@ -185,7 +184,7 @@ for expIdx = 1:numel(experimental_groups)
     S1Sh = pooled_calcium_traces.(groupLabel).PSTH.S1Sh*100;
     mS0 = mean(S0,1); semS0 = std(S0)/sqrt(size(S0,1));
     mS1 = mean(S1,1); semS1 = std(S1)/sqrt(size(S1,1));
-% --- Difference Panel ---
+    % --- Difference Panel ---
     diffTr = S1 - S0;
     diffSh = S1Sh(:,15:stim_start_frame,:)  - S0Sh(:,15:stim_start_frame,:);
     mDiff = mean(diffTr,1); semDiff = std(diffTr)/sqrt(size(diffTr,1));

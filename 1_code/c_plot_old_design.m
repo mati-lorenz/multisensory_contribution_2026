@@ -11,12 +11,14 @@ params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 params.resultsPath  = fullfile(params.mainPath,'2_results');
 
-
 load([params.resultsPath,'/old_design_results.mat'])
 
+params.mainPath     = tmp_mainPath; 
+params.plotsPath  = fullfile(params.mainPath,'3_plots\');
 
-params.plotsPath    = fullfile(params.mainPath,'3_plots');
-
+if ~exist(params.plotsPath,'dir')
+    mkdir(params.plotsPath)
+end
 
 %% PLOT NEURAL RESULTS
 
@@ -40,32 +42,13 @@ for expIdx = 1:numel(experimental_groups)
         groupLabel = groupLabel{1};
     end
     pooled_i_sr.(groupLabel) = [];
-    % pooled_i_sr_fixedLick.(groupLabel) = [];
-    % pooled_i_sr_L_licks.(groupLabel) = [];
-    % pooled_i_sr_H_licks.(groupLabel) = [];
     pooled_i_rc.(groupLabel) = [];
-    pooled_i_rl.(groupLabel) = [];
-    pooled_i_rlsmall.(groupLabel) = [];
     pooled_ii.(groupLabel) = [];
-    i_sr_session.(groupLabel) = [];
-    % i_sr_fixedLick_session.(groupLabel) = [];
-    % i_sr_L_licks_session.(groupLabel) = [];
-    % i_sr_H_licks_session.(groupLabel) = [];
 
-    i_rc_session.(groupLabel) = [];
-    i_rl_session.(groupLabel) = [];
-    i_rlsmall_session.(groupLabel) = [];
-    ii_session.(groupLabel) = [];
-
-    pooled_calcium_traces.(groupLabel).PSTH.S0 = [];
-    pooled_calcium_traces.(groupLabel).PSTH.S1 = [];
-    pooled_calcium_traces.(groupLabel).PSTH.S0Sh = [];
-    pooled_calcium_traces.(groupLabel).PSTH.S1Sh = [];
     BP_condition.(groupLabel) = [];
     pooledRTs_condition.(groupLabel) = [];
 end
 
-n_shuffles = 200;
 % pool information resulta within condition (pool neurons)
 subjects = fieldnames(i_sr);
 for subj = 1:numel(subjects)
@@ -83,51 +66,9 @@ for subj = 1:numel(subjects)
                 disp(datetime('now','TimeZone','local','Format','HH:mm:ss.SSS'))
 
                 pooled_i_sr.(expCondition) = cat(1,pooled_i_sr.(expCondition),i_sr.(subjLab).(sessLab));
-                % pooled_i_sr_fixedLick.(expCondition) = cat(1,pooled_i_sr_fixedLick.(expCondition),i_sr_fixedLick.(subjLab).(sessLab));
-                % pooled_i_sr_L_licks.(expCondition) = cat(1,pooled_i_sr_L_licks.(expCondition),i_sr_L_licks.(subjLab).(sessLab));
-                % pooled_i_sr_H_licks.(expCondition) = cat(1,pooled_i_sr_H_licks.(expCondition),i_sr_H_licks.(subjLab).(sessLab));
                 pooled_i_rc.(expCondition) = cat(1,pooled_i_rc.(expCondition),i_rc.(subjLab).(sessLab));
-                % pooled_i_rl.(expCondition) = cat(1,pooled_i_rl.(expCondition),i_rl.(subjLab).(sessLab));
-                % pooled_i_rlsmall.(expCondition) = cat(1,pooled_i_rlsmall.(expCondition),i_rlsmall.(subjLab).(sessLab));
-
-                pooled_ii.(expCondition) = cat(1,pooled_ii.(expCondition),ii.(subjLab).(sessLab));
-                i_sr_session.(expCondition) = cat(1,i_sr_session.(expCondition),mean(i_sr.(subjLab).(sessLab),1));
-                % i_sr_fixedLick_session.(expCondition) = cat(1,i_sr_fixedLick_session.(expCondition),mean(i_sr_fixedLick.(subjLab).(sessLab),1));
-                % i_sr_L_licks_session.(expCondition) = cat(1,i_sr_L_licks_session.(expCondition),mean(i_sr_L_licks.(subjLab).(sessLab),1));
-                % i_sr_H_licks_session.(expCondition) = cat(1,i_sr_H_licks_session.(expCondition),mean(i_sr_H_licks.(subjLab).(sessLab),1));
-
-                i_rc_session.(expCondition) = cat(1,i_rc_session.(expCondition),mean(i_rc.(subjLab).(sessLab),1));
-                % i_rl_session.(expCondition) = cat(1,i_rl_session.(expCondition),mean(i_rl.(subjLab).(sessLab),1));
-                % i_rlsmall_session.(expCondition) = cat(1,i_rlsmall_session.(expCondition),mean(i_rlsmall.(subjLab).(sessLab),1));
-                ii_session.(expCondition) = cat(1,ii_session.(expCondition),mean(ii.(subjLab).(sessLab),1));
-
-                s0idx = calcium_traces.(subjLab).(sessLab).idx.S0;
-                s1idx = calcium_traces.(subjLab).(sessLab).idx.S1;
-
-                tmpPSTH_S0 = mean(calcium_traces.(subjLab).(sessLab).dF_F0(:,:,s0idx),3);
-                pooled_calcium_traces.(expCondition).PSTH.S0 = cat(1,pooled_calcium_traces.(expCondition).PSTH.S0,tmpPSTH_S0);
-                tmpPSTH_S1 = mean(calcium_traces.(subjLab).(sessLab).dF_F0(:,:,s1idx),3);
-                pooled_calcium_traces.(expCondition).PSTH.S1 = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1,tmpPSTH_S1);
-
-
-                tmpPSTH_S0Sh = zeros(size(tmpPSTH_S0,1), size(tmpPSTH_S0,2), n_shuffles);
-                tmpPSTH_S1Sh = zeros(size(tmpPSTH_S1,1), size(tmpPSTH_S1,2), n_shuffles);
-                all_indices = [squeeze(s0idx); squeeze(s1idx)];
-                all_shuffled_indices = arrayfun(@(x) randperm(length(all_indices)), 1:n_shuffles, 'UniformOutput', false);
-                dff0 = calcium_traces.(subjLab).(sessLab).dF_F0;
-
-
-                pooled_calcium_traces.(expCondition).PSTH.S0Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S0Sh,tmpPSTH_S0Sh);
-                pooled_calcium_traces.(expCondition).PSTH.S1Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1Sh,tmpPSTH_S1Sh);
-
-
-
-                if params.remBaselineTrials
-                    BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performanceNoBaseline];
-                else
-                    BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performance];
-                end
-
+                pooled_ii.(expCondition) = cat(1,pooled_ii.(expCondition),ii.(subjLab).(sessLab));      
+        
                 pooledRTs = [pooledRTs, sessInfo.(subjLab).(sessLab).RTs'];
                 pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition), sessInfo.(subjLab).(sessLab).RTs'];
             end
@@ -181,43 +122,35 @@ for expIdx = 1:numel(experimental_groups)
     choice_mean = squeeze(mean(pooled_i_rc.(gl)(:,:,1), 1));
     inter_mean  = squeeze(mean(pooled_ii.(gl) (:,:,1), 1));
 
-    % Baselines (pre-stim real data)
-    stim_bl   = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,1), 'all');
-    choice_bl = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,1), 'all');
-    inter_bl  = mean(pooled_ii.(gl) (:,30:stim_start_frame,1), 'all');
-
-    stim_mean   = stim_mean   - stim_bl;
-    choice_mean = choice_mean - choice_bl;
-    inter_mean  = inter_mean  - inter_bl;
-
-    % SEMs
+    % SEMs over cells
     nS = max(1, size(pooled_i_sr.(gl),1));
     nC = max(1, size(pooled_i_rc.(gl),1));
     nI = max(1, size(pooled_ii.(gl), 1));
-    stim_sem   = squeeze(std(pooled_i_sr.(gl)(:,:,1),[],1)) / sqrt(nS);
-    choice_sem = squeeze(std(pooled_i_rc.(gl)(:,:,1),[],1)) / sqrt(nC);
-    inter_sem  = squeeze(std(pooled_ii.(gl) (:,:,1),[],1)) / sqrt(nI);
-
-    % Pure difference curves
-    y_SmI   = stim_mean   - inter_mean;
-    y_SmI(y_SmI<0) = 0;   
     
-    stim_mean(stim_mean<0) = 0;
-    choice_mean(choice_mean<0) = 0;
-    sem_SmI = sqrt(stim_sem.^2   + inter_sem.^2);
-    sem_CmI = sqrt(choice_sem.^2 + inter_sem.^2);
-
+    % Pure (difference) curves
+    y_SmI   = stim_mean   - inter_mean;
+    
     % Shuffle null distributions (pre-stim window)
-    null_S = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end), 1) - stim_bl;
-    null_C = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,2:end), 1) - choice_bl;
+    null_S = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end), 1);
+    null_C = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,2:end), 1);
 
     null_SmI = mean(pooled_i_sr.(gl)(:,30:stim_start_frame,2:end) - ...
                     pooled_ii.(gl) (:,30:stim_start_frame,2:end), 1);
-    null_SmI = null_SmI - stim_bl + inter_bl;
 
-    null_CmI = mean(pooled_i_rc.(gl)(:,30:stim_start_frame,2:end) - ...
-                    pooled_ii.(gl) (:,30:stim_start_frame,2:end), 1);
-    null_CmI = null_CmI - choice_bl + inter_bl;
+    % Nul subtract
+    stim_mean   = stim_mean   - mean(null_S(:));
+    choice_mean = choice_mean - mean(null_C(:));
+    y_SmI = y_SmI - mean(null_SmI(:));
+
+    % Full info across cells
+    stim_cells = squeeze(pooled_i_sr.(gl)(:,:,1)) - mean(null_S(:));
+    choice_cells = squeeze(pooled_i_rc.(gl)(:,:,1)) - mean(null_C(:));
+    SmI_cells = squeeze((pooled_i_sr.(gl)(:,:,1)-pooled_ii.(gl)(:,:,1))) - mean(null_SmI(:));
+
+    % SEM
+    stim_sem = squeeze(std(stim_cells) / sqrt(nS));
+    choice_sem = squeeze(std(choice_cells) / sqrt(nC));
+    sem_SmI = squeeze(std(SmI_cells,[],1) / sqrt(nI));
 
     % Store
     curves_full(expIdx).gl       = gl;
@@ -225,13 +158,14 @@ for expIdx = 1:numel(experimental_groups)
     curves_full(expIdx).y_C      = choice_mean;
     curves_full(expIdx).sem_S    = stim_sem;
     curves_full(expIdx).sem_C    = choice_sem;
+    curves(expIdx).cells_S     = stim_cells;
+    curves(expIdx).cells_C     = choice_cells;
     curves_full(expIdx).y_SmI    = y_SmI;
     curves_full(expIdx).sem_SmI  = sem_SmI;
-    curves_full(expIdx).sem_CmI  = sem_CmI;
+    curves(expIdx).cells_SmI   = SmI_cells;
     curves_full(expIdx).null_S   = null_S(:);
     curves_full(expIdx).null_C   = null_C(:);
     curves_full(expIdx).null_SmI = null_SmI(:);
-    curves_full(expIdx).null_CmI = null_CmI(:);
 
     % Global y range
     all_lo = min([stim_mean(:)-stim_sem(:); choice_mean(:)-choice_sem(:); ...
@@ -258,15 +192,42 @@ for expIdx = 1:numel(experimental_groups)
     nexttile; hold on;
 
     % Shaded curves
-    mkEB = @(y, sem) [sem(:)'; min(sem(:)', y(:)')];  % upper=sem, lower=clamped to not go below 0
+    % mkEB = @(y, sem) [sem(:)'; min(sem(:)', y(:)')];  % upper=sem, lower=clamped to not go below 0
 
-    hS   = shadedErrorBar(time, curves_full(expIdx).y_S,   mkEB(curves_full(expIdx).y_S,   1.96*curves_full(expIdx).sem_S),   {'Color',colors_full(1,:),'LineWidth',1.5}, true);
-    hC   = shadedErrorBar(time, curves_full(expIdx).y_C,   mkEB(curves_full(expIdx).y_C,   1.96*curves_full(expIdx).sem_C),   {'Color',colors_full(2,:),'LineWidth',1.5}, true);
-    hSmI = shadedErrorBar(time, curves_full(expIdx).y_SmI, mkEB(curves_full(expIdx).y_SmI, 1.96*curves_full(expIdx).sem_SmI), {'Color',colors_full(3,:),'LineWidth',2},   true);
-    % hS   = shadedErrorBar(time, curves_full(expIdx).y_S,   1.96 * curves_full(expIdx).sem_S,   {'Color',colors_full(1,:),'LineWidth',1.5}, true);
-    % hC   = shadedErrorBar(time, curves_full(expIdx).y_C,   1.96 * curves_full(expIdx).sem_C,   {'Color',colors_full(2,:),'LineWidth',1.5}, true);
-    % hSmI = shadedErrorBar(time, curves_full(expIdx).y_SmI, 1.96 * curves_full(expIdx).sem_SmI, {'Color',colors_full(3,:),'LineWidth',2},   true);
-    % hCmI = shadedErrorBar(time, curves_full(expIdx).y_CmI, curves_full(expIdx).sem_CmI, {'Color',colors_full(4,:),'LineWidth',2},   true);
+    % Compute upper / lower CI bounds 
+    curves_full(expIdx).ciUp_SmI = curves_full(expIdx).y_SmI + 1.96*curves_full(expIdx).sem_SmI;
+    curves_full(expIdx).ciUp_S = curves_full(expIdx).y_S + 1.96*curves_full(expIdx).sem_S;
+    curves_full(expIdx).ciUp_C = curves_full(expIdx).y_C + 1.96*curves_full(expIdx).sem_C;
+
+    curves_full(expIdx).ciLow_SmI = curves_full(expIdx).y_SmI - 1.96*curves_full(expIdx).sem_SmI;
+    curves_full(expIdx).ciLow_S = curves_full(expIdx).y_S - 1.96*curves_full(expIdx).sem_S;
+    curves_full(expIdx).ciLow_C = curves_full(expIdx).y_C - 1.96*curves_full(expIdx).sem_C;
+
+    % Setting zero boundaries before plotting
+    curves_full(expIdx).y_SmI(curves_full(expIdx).y_SmI < 0) = 0;
+    curves_full(expIdx).y_S(curves_full(expIdx).y_S < 0) = 0;
+    curves_full(expIdx).y_C(curves_full(expIdx).y_C < 0) = 0;
+
+    curves_full(expIdx).ciUp_SmI(curves_full(expIdx).ciUp_SmI < 0) = 0;
+    curves_full(expIdx).ciUp_S(curves_full(expIdx).ciUp_S < 0) = 0;
+    curves_full(expIdx).ciUp_C(curves_full(expIdx).ciUp_C < 0) = 0;
+
+    curves_full(expIdx).ciLow_SmI(curves_full(expIdx).ciLow_SmI < 0) = 0;
+    curves_full(expIdx).ciLow_S(curves_full(expIdx).ciLow_S < 0) = 0;
+    curves_full(expIdx).ciLow_C(curves_full(expIdx).ciLow_C < 0) = 0;
+
+    % Make CI relative to mean again
+    curves_full(expIdx).ciUp_SmI = curves_full(expIdx).ciUp_SmI - curves_full(expIdx).y_SmI;
+    curves_full(expIdx).ciUp_S = curves_full(expIdx).ciUp_S - curves_full(expIdx).y_S;
+    curves_full(expIdx).ciUp_C = curves_full(expIdx).ciUp_C - curves_full(expIdx).y_C;
+
+    curves_full(expIdx).ciLow_SmI = -(curves_full(expIdx).ciLow_SmI - curves_full(expIdx).y_SmI);
+    curves_full(expIdx).ciLow_S = -(curves_full(expIdx).ciLow_S - curves_full(expIdx).y_S);
+    curves_full(expIdx).ciLow_C = -(curves_full(expIdx).ciLow_C - curves_full(expIdx).y_C);
+
+    hSmI = shadedErrorBar(time, curves_full(expIdx).y_SmI,[curves_full(expIdx).ciUp_SmI;curves_full(expIdx).ciLow_SmI], {'Color',colors_full(3,:),'LineWidth',2},   true);
+    hS   = shadedErrorBar(time, curves_full(expIdx).y_S,[curves_full(expIdx).ciUp_S;curves_full(expIdx).ciLow_S],   {'Color',colors_full(1,:),'LineWidth',1.5}, true);
+    hC   = shadedErrorBar(time, curves_full(expIdx).y_C,[curves_full(expIdx).ciUp_C;curves_full(expIdx).ciLow_C],   {'Color',colors_full(2,:),'LineWidth',1.5}, true);
 
     % One-tailed (upper) empirical p-values: P(null >= obs)
     obs_S   = curves_full(expIdx).y_S(:)';
@@ -286,9 +247,9 @@ for expIdx = 1:numel(experimental_groups)
     % Nn_CmI = numel(null_CmI);
 
     % One-tailed upper: P(null >= obs)
-    p_S   = arrayfun(@(v) (sum(null_S   >= v) + 1) / (Nn_S   + 1), obs_S);
-    p_C   = arrayfun(@(v) (sum(null_C   >= v) + 1) / (Nn_C   + 1), obs_C);
-    p_SmI = arrayfun(@(v) (sum(null_SmI >= v) + 1) / (Nn_SmI + 1), obs_SmI);
+    [~,p_S]=ttest(curves(expIdx).cells_S,0,"Tail","right");
+    [~,p_C]=ttest(curves(expIdx).cells_C,0,"Tail","right");
+    [~,p_SmI]=ttest(curves(expIdx).cells_SmI,0,"Tail","right");
     % p_CmI = arrayfun(@(v) (sum(null_CmI >= v) + 1) / (Nn_CmI + 1), obs_CmI);
 
     % BH-FDR over post-stimulus window
@@ -298,7 +259,6 @@ for expIdx = 1:numel(experimental_groups)
     h_S   = false(size(p_S));
     h_C   = false(size(p_C));
     h_SmI = false(size(p_SmI));
-    % h_CmI = false(size(p_CmI));
 
     
     [hs,  ~] =  bh_fdr(p_S(mask),   q, 'dep');
@@ -308,11 +268,13 @@ for expIdx = 1:numel(experimental_groups)
     h_S(mask)   = hs;
     h_C(mask)   = hc;
     h_SmI(mask) = hsi;
+    h_SmI(h_S==0)=0;
 
     % Significance markers (staggered below yTop)
     ylim(common_ylim);
-    yl = ylim; yTop = yl(2); ySpan = yl(2) - yl(1);
-    offsets = [0.05, 0.09, 0.13, 0.17];
+    yl = ylim; yl = yl*1.2; yTop = yl(2); ySpan = yl(2) - yl(1);
+    offsets = [0.05, 0.09, 0.13, 0.17];  % fraction below yTop
+    ylim(yl);
 
     plot(time(h_S),   (yTop - offsets(1)*ySpan)*ones(nnz(h_S),  1), 'o', 'Color',colors_full(1,:), 'MarkerSize',4, 'LineWidth',1.0);
     plot(time(h_C),   (yTop - offsets(2)*ySpan)*ones(nnz(h_C),  1), 'o', 'Color',colors_full(2,:), 'MarkerSize',4, 'LineWidth',1.0);
@@ -334,10 +296,13 @@ for expIdx = 1:numel(experimental_groups)
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
 
-    if expIdx == 1
+    if expIdx == numel(experimental_groups)
         legend([hS.mainLine, hC.mainLine, hSmI.mainLine,  xStimOn, xMRT], ...
             {'I(S;R)', 'I(R;C)', 'Pure Stimulus [S−I]',  ...
-             'Stim on/off', 'Median RT'}, 'Location','northwest');
+             'Stim on/off', 'Median RT'}, 'Location',[0.83,0.41,0.26,0.25]);
+    else
+    end
+    if expIdx==1
     else
         yticklabels([]); ylabel([]);
     end
