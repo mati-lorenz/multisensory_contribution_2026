@@ -50,11 +50,9 @@ Main analysis script for the dataset collected under the original experimental d
 For each session it:
 - Loads preprocessed neural data and behavioral metadata
 - Computes ΔF/F₀ signals and per-stimulus PSTHs via `compute_dF_F0_and_PSTHs`
-- Computes mutual information measures using `MI_analysis_v3_simplified` from the [MINT toolbox](https://github.com/panzerilab/MINT): stimulus information I(S;R), choice information I(R;C), and intersection information (II)
+- Computes mutual information measures tools from the [MINT toolbox](https://github.com/panzerilab/MINT): stimulus information I(S;R), choice information I(R;C), and intersection information (II)
 - Shuffles trial labels to build null distributions for significance testing
 - Saves all results to `2_results/old_design_results.mat`
-
-Key parameters: 30 Hz acquisition rate, 125 frames per trial (~4.17 s), 35 shuffles, 4-bin equal-population discretization of neural responses, plugin bias correction with extrapolation (xtrp).
 
 ---
 
