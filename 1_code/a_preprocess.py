@@ -1,3 +1,7 @@
+# Data preprocessing script for 
+# Zanchi et al. (2026) Multisensory contribution to texture discrimination 
+# in head-fixed mice 
+
 import numpy as np
 import os
 import scipy.io

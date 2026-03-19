@@ -1,6 +1,9 @@
-% Zanchi analysis – cleaned plotting script
+% Script to plot Fig. 7 (information profiles, new experimental design) of 
+% Zanchi et al. (2026) Multisensory contribution to texture discrimination 
+% in head-fixed mice
+%
 % ------------------------------------------------------------
-% Assumes variables like i_sr, i_rc, ii, info_win, sessInfo, calcium_traces,
+% Assumes variables like i_sr, i_rc, ii, sessInfo, 
 % params.* are present in the loaded results file.
 % ------------------------------------------------------------
 

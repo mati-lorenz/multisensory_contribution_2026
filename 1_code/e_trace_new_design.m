@@ -1,4 +1,6 @@
-% Script to plot Zanchi analysis results
+% Script to plot Fig. 6 (calcium traces, new experimental design) of 
+% Zanchi et al. (2026) Multisensory contribution to texture discrimination 
+% in head-fixed mice
 
 clear all; close all;
 set(groot, 'defaultTextFontName', 'Arial');
@@ -204,8 +206,8 @@ for expIdx = 1:numel(experimental_groups)
     h_diff(mask) = h_sig;
     sigPts = h_diff;
 
-    h1 = shadedErrorBar(time_axe, mS0, semS0, {'Color', color_S0, 'LineWidth', lineWidth});
-    h2 = shadedErrorBar(time_axe, mS1, semS1, {'Color', color_S1, 'LineWidth', lineWidth});
+    h1 = shadedErrorBar(time_axe, mS0, 1.96*semS0, {'Color', color_S0, 'LineWidth', lineWidth});
+    h2 = shadedErrorBar(time_axe, mS1, 1.96*semS1, {'Color', color_S1, 'LineWidth', lineWidth});
     plot(time_axe(sigPts), 3*ones(1,nnz(sigPts)), 'ko', 'MarkerSize',4, 'MarkerFaceColor','k');
 
     x1=xline(1.5-1.5, 'Color', color_stim, 'LineWidth', 1.5);
@@ -231,8 +233,8 @@ for expIdx = 1:numel(experimental_groups)
 
     % --- Difference Panel ---
     axDiff(expIdx) = nexttile(expIdx + numel(experimental_groups)); hold on;
-    
-    shadedErrorBar(time_axe, mDiff, semDiff, {'Color', 'k', 'LineWidth', lineWidth});
+
+    shadedErrorBar(time_axe, mDiff, 1.96*semDiff, {'Color', 'k', 'LineWidth', lineWidth});
 
     plot(time_axe(sigPts), ones(1, sum(sigPts)), 'ko', ...
         'MarkerSize', 4, 'MarkerFaceColor', 'k');

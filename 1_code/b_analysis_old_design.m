@@ -1,9 +1,8 @@
-% Main information theoretic analysis of Ilaria's data
-% Analysis of data collected with old experimental design up to Dec. 2022
-% This includes computing information at fixed lick, to rule out the motor
-% confounder from stim info
+% Main calcium fluorescence activity and information theoretic analysis for 
+% Zanchi et al. (2026) Multisensory contribution to texture discrimination 
+% in head-fixed mice 
 
-%clear all; close all; clc;
+clear all; close all; clc;
 rng(1);
 
 tic;
@@ -121,9 +120,6 @@ for bIdx = 1:numel(batches)-1 % Loop over experimental batches
                     % [i_sr,i_rc,ii,i_sr_fixedLick,i_sr_L_licks,i_sr_H_licks] = MI_analysis_v3(data,sessInfo,i_sr,i_rc,ii,i_sr_fixedLick,i_sr_L_licks,i_sr_H_licks,subjName,sessName,params,opts);
                     [i_sr,i_rc,ii] = MI_analysis_v3_simplified(data,sessInfo,i_sr,i_rc,ii,subjName,sessName,params,opts);
                 end
-%                 % Control optimal number of bins for responses discretization
-%                 [i_sr_binRange,i_rc_binRange] = ...
-%                     optimal_MI_bins(data,i_sr,i_rc,i_sr_binRange,i_rc_binRange,sessInfo,opts_binRange,subjName,sessName,params);
             end
         end
     end

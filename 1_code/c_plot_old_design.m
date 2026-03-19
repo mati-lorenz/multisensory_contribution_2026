@@ -1,6 +1,6 @@
-%% Pool behavioral results across sessions
-% script used to analyze behaviroal performances, errors distributions and reaction times
-% for the old experimental design
+% Script to plot Fig. 4 (information profiles, old experimental design) for 
+% Zanchi et al. (2026) Multisensory contribution to texture discrimination 
+% in head-fixed mice 
 
 clear all; clc;
 
