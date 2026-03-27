@@ -41,7 +41,6 @@ params.acquisitionRate = 30; %Hz
 params.tFrames = 200; % time frames in each trial
 params.trial_duration = params.tFrames/params.acquisitionRate; % seconds
 
-
 % Select time windows
 
 params.frames = 1:params.tFrames;
