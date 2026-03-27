@@ -5,17 +5,18 @@
 
 clear all; clc;
 
-[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
-params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile(params.mainPath,'2_results');
+% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
 
 
 load([params.resultsPath,'/old_design_results.mat'])
 
-params.plotsPath    = fullfile(params.mainPath,'3_plots');
+params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
 
 %% PLOT NEURAL RESULTS
 
@@ -58,8 +59,8 @@ for expIdx = 1:numel(experimental_groups)
     pooledRTs_condition.(groupLabel) = [];
 end
 
-n_shuffles = 20;
-% pool information resulta within condition (pool neurons)
+n_shuffles = 35;
+% pool information results within condition (pool neurons)
 subjects = fieldnames(calcium_traces);
 %subjects = subjects(4:end);
 for subj = 1:numel(subjects)
@@ -78,20 +79,6 @@ for subj = 1:numel(subjects)
                 disp(expCondition)
                 disp(datetime('now','TimeZone','local','Format','HH:mm:ss.SSS'))
 
-                % pooled_i_sr.(expCondition) = cat(1,pooled_i_sr.(expCondition),i_sr.(subjLab).(sessLab));
-                % % pooled_i_sr_fixedLick.(expCondition) = cat(1,pooled_i_sr_fixedLick.(expCondition),i_sr_fixedLick.(subjLab).(sessLab));
-                % % pooled_i_sr_L_licks.(expCondition) = cat(1,pooled_i_sr_L_licks.(expCondition),i_sr_L_licks.(subjLab).(sessLab));
-                % % pooled_i_sr_H_licks.(expCondition) = cat(1,pooled_i_sr_H_licks.(expCondition),i_sr_H_licks.(subjLab).(sessLab));
-                % pooled_i_rc.(expCondition) = cat(1,pooled_i_rc.(expCondition),i_rc.(subjLab).(sessLab));
-                % pooled_ii.(expCondition) = cat(1,pooled_ii.(expCondition),ii.(subjLab).(sessLab));
-                % i_sr_session.(expCondition) = cat(1,i_sr_session.(expCondition),mean(i_sr.(subjLab).(sessLab),1));
-                % % i_sr_fixedLick_session.(expCondition) = cat(1,i_sr_fixedLick_session.(expCondition),mean(i_sr_fixedLick.(subjLab).(sessLab),1));
-                % % i_sr_L_licks_session.(expCondition) = cat(1,i_sr_L_licks_session.(expCondition),mean(i_sr_L_licks.(subjLab).(sessLab),1));
-                % % i_sr_H_licks_session.(expCondition) = cat(1,i_sr_H_licks_session.(expCondition),mean(i_sr_H_licks.(subjLab).(sessLab),1));
-
-                % i_rc_session.(expCondition) = cat(1,i_rc_session.(expCondition),mean(i_rc.(subjLab).(sessLab),1));
-                % ii_session.(expCondition) = cat(1,ii_session.(expCondition),mean(ii.(subjLab).(sessLab),1));
-                
                 s0idx = calcium_traces.(subjLab).(sessLab).idx.S0;
                 s1idx = calcium_traces.(subjLab).(sessLab).idx.S1;
 
@@ -107,7 +94,7 @@ for subj = 1:numel(subjects)
                 all_shuffled_indices = arrayfun(@(x) randperm(length(all_indices)), 1:n_shuffles, 'UniformOutput', false);
                 dff0 = calcium_traces.(subjLab).(sessLab).dF_F0;
                 
-                parfor is =1:n_shuffles
+                for is =1:n_shuffles
                     all_shuffled = all_shuffled_indices{is}; %randperm(length(all_indices));
                     s0idxsh = all_shuffled(1:length(s0idx));
                     s1idxsh = all_shuffled(length(s0idx)+1:end);
@@ -119,7 +106,6 @@ for subj = 1:numel(subjects)
                 pooled_calcium_traces.(expCondition).PSTH.S1Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1Sh,tmpPSTH_S1Sh);
 
 
-                
                 if params.remBaselineTrials
                     BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performanceNoBaseline];
                 else
@@ -142,6 +128,7 @@ end
 TW_start = 1.5;
 stim_start_frame = floor(params.tFrames * TW_start / params.trial_duration);
 time_axe = params.times;
+stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 
 TW_start = 0;
 TW_end = 1.5;
@@ -159,7 +146,7 @@ experimental_groups = {'expertWithWhiskers','trim',{'fan','expertWithWhiskersfan
 plot_labels = {'eW', 'eWTrim', 'eW + fan ipsi','eWTrim + fan ipsi', 'eWTrim + mmz'};
 
 % Figure and layout
-figPSTH_andDiff = figure('Color', 'w', 'Position', [200, 200, 1200, 600]);
+figPSTH_andDiff = figure('Color', 'w', 'Position', [16,71,1227,600]);
 t = tiledlayout(2, numel(experimental_groups), 'TileSpacing', 'compact', 'Padding', 'compact');
 
 % Compute y-axis limits
@@ -200,18 +187,40 @@ for expIdx = 1:numel(experimental_groups)
     TW_end = TW_start + medianRT;
 
     % --- Difference Panel ---
-    diffTr = S1 - S0;
-    diffSh = S1Sh(:,15:stim_start_frame,:)  - S0Sh(:,15:stim_start_frame,:);
-    mDiff = mean(diffTr,1); semDiff = std(diffTr)/sqrt(size(diffTr,1));
+    
+    S0 = pooled_calcium_traces.(groupLabel).PSTH.S0*100;
+    S1 = pooled_calcium_traces.(groupLabel).PSTH.S1*100;
+    S0Sh = pooled_calcium_traces.(groupLabel).PSTH.S0Sh*100;
+    S1Sh = pooled_calcium_traces.(groupLabel).PSTH.S1Sh*100;
+    mS0 = mean(S0,1); semS0 = std(S0)/sqrt(size(S0,1));
+    mS1 = mean(S1,1); semS1 = std(S1)/sqrt(size(S1,1));
 
+    mDiff = mS1-mS0; semDiff = std(S1-S0)/sqrt(size(S0,1));
+    diffSh = S1Sh - S0Sh;
 
-    baselineMean = mean(diffSh,1);
-    nullDist = baselineMean(:);
-    N_null   = numel(baselineMean);
-    p_diff   = arrayfun(@(v) (sum(abs(nullDist) >= abs(v)) + 1) / (N_null + 1), mDiff);
+    switch stats_to_use
+        case 'ttest'
+            nTime = size(S0,2);
+            p_diff = nan(1, nTime);
+            
+            for t = 1:nTime
+                [~, p] = ttest(S1(:,t), S0(:,t)); % two-tailed paired ttest
+                p_diff(t) = p;
+            end
+        case 'permutation'
+            meanDiffSh = squeeze(mean(diffSh,1));
+            N_null   = numel(meanDiffSh(:));
+            p_diff = 2*min([(sum(mDiff<meanDiffSh(:))+1)/(N_null + 1); (sum(mDiff>=meanDiffSh(:))+1)/(N_null + 1)]);
+            % p_diff   = arrayfun(@(v) (sum(abs(nullDist) >= abs(v)) + 1) / (N_null + 1), mDiff);
+    end
+% % % 
+
+            
+% % % 
 
     % BH-FDR over post-stimulus window only
-    mask = (time_axe >= TW_start) & (time_axe <= 1.5);
+    % mask = (time_axe >= TW_start) & (time_axe <= 1.5);
+    mask = (time_axe >= 0);
     q_fdr = 0.05;
     h_diff = false(size(p_diff));
     [h_sig, ~] = bh_fdr(p_diff(mask), q_fdr, 'dep');
@@ -220,17 +229,16 @@ for expIdx = 1:numel(experimental_groups)
 
     % --- PSTH Panel ---
     axPSTH(expIdx) = nexttile(expIdx); hold on;
-    S0 = pooled_calcium_traces.(groupLabel).PSTH.S0*100;
-    S1 = pooled_calcium_traces.(groupLabel).PSTH.S1*100;
-    S0Sh = pooled_calcium_traces.(groupLabel).PSTH.S0Sh*100;
-    S1Sh = pooled_calcium_traces.(groupLabel).PSTH.S1Sh*100;
-    mS0 = mean(S0,1); semS0 = std(S0)/sqrt(size(S0,1));
-    mS1 = mean(S1,1); semS1 = std(S1)/sqrt(size(S1,1));
+    
+    % h1 = shadedErrorBar(time_axe, mS0, 1.96 * semS0, {'Color', color_S0, 'LineWidth', lineWidth});
+    % h2 = shadedErrorBar(time_axe, mS1, 1.96 * semS1, {'Color', color_S1, 'LineWidth', lineWidth});
+    % plot(time_axe(sigPts), 10 * ones(1, sum(sigPts)), 'o', ...
+    %     'MarkerSize', 4, 'MarkerEdgeColor',color_resp);
 
-    h1 = shadedErrorBar(time_axe, mS0, 1.96 * semS0, {'Color', color_S0, 'LineWidth', lineWidth});
-    h2 = shadedErrorBar(time_axe, mS1, 1.96 * semS1, {'Color', color_S1, 'LineWidth', lineWidth});
-    plot(time_axe(sigPts), 10 * ones(1, sum(sigPts)), 'o', ...
-        'MarkerSize', 4, 'MarkerEdgeColor',color_resp);
+    h1 = shadedErrorBar(time_axe, mS0, 1.96*semS0, 'LineProps', {'Color', color_S0, 'LineWidth', lineWidth},'PatchSaturation',0.3);
+    h2 = shadedErrorBar(time_axe, mS1, 1.96*semS1, 'LineProps', {'Color', color_S1, 'LineWidth', lineWidth},'PatchSaturation',0.3);
+    plot(time_axe(sigPts), 3*ones(1,nnz(sigPts)), 'ko', 'MarkerSize',4, 'MarkerFaceColor','k');
+
 
     x1 = xline(TW_start, '--', 'Color', color_stim, 'LineWidth', 1.5);
     x2 = xline(TW_end, '--', 'Color', color_resp, 'LineWidth', 1.5);
@@ -255,7 +263,15 @@ for expIdx = 1:numel(experimental_groups)
     end
     axDiff(expIdx) = nexttile(expIdx + numel(experimental_groups)); hold on;
 
-    shadedErrorBar(time_axe, mDiff, 1.96 * semDiff, {'Color', 'k', 'LineWidth', lineWidth});
+    plot(time_axe, mDiff, 'Color', 'k', 'LineWidth', lineWidth)
+    % shadedErrorBar(time_axe, mDiff, 1.96*semDiff, 'LineProps', {'Color', 'k', 'LineWidth', lineWidth}, 'PatchSaturation', 0.5);
+
+    f = [1 2 3 4];
+    prc2_5 = prctile(meanDiffSh(:),2.5);
+    prc97_5 = prctile(meanDiffSh(:),97.5);
+    v = [time_axe(1) prc2_5; time_axe(end) prc2_5; time_axe(end) prc97_5; time_axe(1) prc97_5];
+    patch('Faces',f,'Vertices',v,'FaceColor',[25, 204, 22]/255,'FaceAlpha',0.2)
+
     plot(time_axe(sigPts), 2.5 * ones(1, sum(sigPts)), 'ko', ...
         'MarkerSize', 4, 'MarkerFaceColor', 'k');
 

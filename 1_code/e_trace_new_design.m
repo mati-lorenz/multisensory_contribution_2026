@@ -3,20 +3,22 @@
 % in head-fixed mice
 
 clear all; close all;
+
+rng(0)
 set(groot, 'defaultTextFontName', 'Arial');
 set(groot, 'defaultAxesFontName', 'Arial');
 set(groot, 'defaultLegendFontName', 'Arial');
-% Load results
-[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
-params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile(params.mainPath,'2_results');
+% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
 
 RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = fullfile(params.mainPath,'3_plots');
+params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
 
 
 %% Pooling info results across sessions
@@ -51,7 +53,7 @@ for expIdx = 1:numel(experimental_groups)
     pooledRTs_condition.(groupLabel) = [];
 end
 
-n_shuffles = 50;
+n_shuffles = 35;
 % pool information resulta within condition (pool neurons)
 subjects = fieldnames(calcium_traces);
 for subj = 1:numel(subjects)
@@ -92,7 +94,7 @@ for subj = 1:numel(subjects)
                 all_shuffled_indices = arrayfun(@(x) randperm(length(all_indices)), 1:n_shuffles, 'UniformOutput', false);
                 dff0 = calcium_traces.(subjLab).(sessLab).dF_F0;
                 
-                parfor is =1:n_shuffles
+                for is =1:n_shuffles
                     all_shuffled = all_shuffled_indices{is}; %randperm(length(all_indices));
                     s0idxsh = all_shuffled(1:length(s0idx));
                     s1idxsh = all_shuffled(length(s0idx)+1:end);
@@ -103,7 +105,7 @@ for subj = 1:numel(subjects)
                 pooled_calcium_traces.(expCondition).PSTH.S0Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S0Sh,tmpPSTH_S0Sh);
                 pooled_calcium_traces.(expCondition).PSTH.S1Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1Sh,tmpPSTH_S1Sh);
 
-                pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition)  sessInfo.(subjLab).(sessLab).mRT(:)'];
+                % pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition)  sessInfo.(subjLab).(sessLab).mRT(:)'];
 
                 if params.remBaselineTrials
                     BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performanceNoBaseline];
@@ -116,17 +118,14 @@ for subj = 1:numel(subjects)
     end
 end
 
-
-
-
-
 %% Plot Neural Results - Conditional PSTHs (Tight Layout + Shared Y-Axis + Clean Y-Labels)
 
 % Parameters
-xLimits = [-1, 3.63+.1]; % seconds
+xLimits = [-.2, 3.63+.1]; % seconds
 TW_start = 1.5-1.5;
-stim_start_frame = floor(params.tFrames * 1.5 / params.trial_duration);
+% stim_start_frame = floor(params.tFrames * 1.5 / params.trial_duration);
 time_axe = params.times-1.5;
+stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 
 % Colors
 color_S0   = [0.8 0.1 0.1];   % red
@@ -136,7 +135,7 @@ color_resp = [0.2 0.7 0.2];   % green
 lineWidth  = 2;
 
 % Figure and layout
-figPSTH_andDiff = figure('Color', 'w', 'Position', [200, 200, 1200, 600]);
+figPSTH_andDiff = figure('Color', 'w', 'Position', [16,71,1227,600]);
 t = tiledlayout(2, numel(experimental_groups), 'TileSpacing', 'compact', 'Padding', 'compact');
 
 % Compute y-axis limits
@@ -176,8 +175,6 @@ for expIdx = 1:numel(experimental_groups)
     medianRT = prctile(pooledRTs_condition.(groupLabel), 50);
     TW_end = TW_start + medianRT;
 
-    
-
     % --- PSTH Panel ---
     axPSTH(expIdx) = nexttile(expIdx); hold on;
     S0 = pooled_calcium_traces.(groupLabel).PSTH.S0*100;
@@ -187,31 +184,51 @@ for expIdx = 1:numel(experimental_groups)
     mS0 = mean(S0,1); semS0 = std(S0)/sqrt(size(S0,1));
     mS1 = mean(S1,1); semS1 = std(S1)/sqrt(size(S1,1));
     % --- Difference Panel ---
+
+% % %     MATIAS:
     diffTr = S1 - S0;
-    diffSh = S1Sh(:,15:stim_start_frame,:)  - S0Sh(:,15:stim_start_frame,:);
+    diffSh = S1Sh  - S0Sh;
     mDiff = mean(diffTr,1); semDiff = std(diffTr)/sqrt(size(diffTr,1));
 
-
-    baselineMean = mean(diffSh,1);
-    nullDist = baselineMean(:);
-    N_null   = numel(baselineMean);
-    p_diff   = arrayfun(@(v) (sum(abs(nullDist) >= abs(v)) + 1) / (N_null + 1), mDiff);
-
+    switch stats_to_use
+        case 'ttest'
+            nTime = size(S0,2);
+            p_diff = nan(1, nTime);
+            
+            for t = 1:nTime
+                [~, p] = ttest(S1(:,t), S0(:,t)); % two-tailed paired ttest
+                p_diff(t) = p;
+            end
+        case 'signrank'
+            nTime = size(S0,2);
+            p_diff = nan(1, nTime);
+            
+            for t = 1:nTime
+                [p] = signrank(S1(:,t), S0(:,t)); % two-tailed paired ttest
+                p_diff(t) = p;
+            end
+        case 'permutation'
+            meanDiffSh = squeeze(mean(diffSh,1));
+            N_null   = numel(meanDiffSh(:));
+            p_diff = 2*min([(sum(mDiff<meanDiffSh(:))+1)/(N_null + 1); (sum(mDiff>=meanDiffSh(:))+1)/(N_null + 1)]);
+    end
+% % % 
 
     % BH-FDR over response window only
-    mask = (time_axe >= 2.13) & (time_axe <= 3.63);
+    % mask = (time_axe >= 2.13) & (time_axe <= 3.63); MC commented out
+    mask = (time_axe >= 0); 
     q_fdr = 0.05;
     h_diff = false(size(p_diff));
     [h_sig, ~] = bh_fdr(p_diff(mask), q_fdr, 'dep');
     h_diff(mask) = h_sig;
     sigPts = h_diff;
 
-    h1 = shadedErrorBar(time_axe, mS0, 1.96*semS0, {'Color', color_S0, 'LineWidth', lineWidth});
-    h2 = shadedErrorBar(time_axe, mS1, 1.96*semS1, {'Color', color_S1, 'LineWidth', lineWidth});
+    h1 = shadedErrorBar(time_axe, mS0, 1.96*semS0, 'LineProps', {'Color', color_S0, 'LineWidth', lineWidth},'PatchSaturation',0.3);
+    h2 = shadedErrorBar(time_axe, mS1, 1.96*semS1, 'LineProps', {'Color', color_S1, 'LineWidth', lineWidth},'PatchSaturation',0.3);
     plot(time_axe(sigPts), 3*ones(1,nnz(sigPts)), 'ko', 'MarkerSize',4, 'MarkerFaceColor','k');
 
-    x1=xline(1.5-1.5, 'Color', color_stim, 'LineWidth', 1.5);
-    x2=xline(3-1.5, 'Color', color_stim, 'LineWidth', 1.5);
+    x1=xline(1.5-1.5, '--','Color', color_stim, 'LineWidth', 1.5);
+    x2=xline(3-1.5, '--','Color', color_stim, 'LineWidth', 1.5);
     x3=xline(3.63-1.5, '--', 'Color', color_resp, 'LineWidth', 1.5);
     x4=xline(3.63, '--', 'Color', color_resp, 'LineWidth', 1.5);
     yline(0, 'k--');
@@ -234,7 +251,15 @@ for expIdx = 1:numel(experimental_groups)
     % --- Difference Panel ---
     axDiff(expIdx) = nexttile(expIdx + numel(experimental_groups)); hold on;
 
-    shadedErrorBar(time_axe, mDiff, 1.96*semDiff, {'Color', 'k', 'LineWidth', lineWidth});
+    plot(time_axe, mDiff, 'Color', 'k', 'LineWidth', lineWidth)
+    % shadedErrorBar(time_axe, mDiff, 1.96*semDiff, 'LineProps', {'Color', 'k', 'LineWidth', lineWidth}, 'PatchSaturation', 0.5);
+
+    f = [1 2 3 4];
+    prc2_5 = prctile(meanDiffSh(:),2.5);
+    prc97_5 = prctile(meanDiffSh(:),97.5);
+    v = [time_axe(1) prc2_5; time_axe(end) prc2_5; time_axe(end) prc97_5; time_axe(1) prc97_5];
+    patch('Faces',f,'Vertices',v,'FaceColor',[25, 204, 22]/255,'FaceAlpha',0.2)
+
 
     plot(time_axe(sigPts), ones(1, sum(sigPts)), 'ko', ...
         'MarkerSize', 4, 'MarkerFaceColor', 'k');
@@ -263,7 +288,7 @@ linkaxes(axDiff, 'y');
 % Overall title
 title(t, 'Conditional PSTHs and Differences', 'FontSize', 16, 'FontWeight', 'bold');
 set(gcf, 'Renderer', 'painters');
-plot_filename = [params.plotsPath, 'info_full_new_design'];
+plot_filename = [params.plotsPath, 'traces_new_design'];
 print(gcf,'-dsvg',plot_filename);
 exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
 exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
