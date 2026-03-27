@@ -2,14 +2,14 @@
 % Zanchi et al. (2026) Multisensory contribution to texture discrimination 
 % in head-fixed mice
 
-clear all; close all;
+clear all; close all; clc;
 
 rng(0)
 set(groot, 'defaultTextFontName', 'Arial');
 set(groot, 'defaultAxesFontName', 'Arial');
 set(groot, 'defaultLegendFontName', 'Arial');
 % [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
+locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
 % params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
@@ -18,10 +18,14 @@ params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various
 
 RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
+params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
 
-
+params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
+if ~exist(params.plotsPath,'dir')
+    mkdir(params.plotsPath)
+end
 %% Pooling info results across sessions
+rng(0)
 clear pooled_i_sr pooled_i_rc experimental_groups
 
 pooled_i_sr = [];

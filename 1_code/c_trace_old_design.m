@@ -3,10 +3,10 @@
 % in head-fixed mice
 %
 
-clear all; clc;
+clear all; close all; clc;
 
 % [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
+locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
 % params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
@@ -16,11 +16,15 @@ params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various
 
 load([params.resultsPath,'/old_design_results.mat'])
 
-params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
+params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
+if ~exist(params.plotsPath,'dir')
+    mkdir(params.plotsPath)
+end
 
 %% PLOT NEURAL RESULTS
 
 %% Pooling neural resutls across sessions
+rng(1)
 clear pooled_i_sr pooled_i_rc experimental_groups 
 
 pooled_i_sr = [];

@@ -2,7 +2,7 @@
 % Zanchi et al. (2026) Multisensory contribution to texture discrimination 
 % in head-fixed mice 
 
-clear all; clc;
+clear all; close all; clc;
 
 % [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
 % params.mainPath     = fullfile(locscript, '..'); 
@@ -20,16 +20,16 @@ set(groot, 'defaultTextFontName', 'Arial');
 set(groot, 'defaultAxesFontName', 'Arial');
 set(groot, 'defaultLegendFontName', 'Arial');
 % [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-locscript           = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
+locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
 % params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 % params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile('C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
+params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
 
 RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
+params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
 
 if ~exist(params.plotsPath,'dir')
     mkdir(params.plotsPath)
@@ -95,7 +95,7 @@ end
 %%
 %% Plot: I(S;R), I(R;C), Pure Stimulus [S-I], Pure Choice [C-I] with one-tailed FDR
 
-stats_to_use = 'permutation'; % either 'ttest' or 'permutation
+stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 
 colors_full = [0.20, 0.45, 0.80;   % I(S;R)   - dark blue
                0.80, 0.20, 0.20;   % I(R;C)   - dark red
@@ -201,12 +201,14 @@ pad_full    = 0.06 * (global_max - global_min + eps);
 common_ylim = [global_min - pad_full, global_max + pad_full];
 
 % -------- Plot --------
-figure('Position',[100,100,300*numel(experimental_groups),500],'Color','w');
+all_profiles = figure('Position',[100,100,300*numel(experimental_groups),500],'Color','w');
+tiledlayout(1, numel(experimental_groups), 'Padding','compact','TileSpacing','compact');
+
+null_hyp = figure('Position',[100,100,300*numel(experimental_groups),500],'Color','w');
 tiledlayout(1, numel(experimental_groups), 'Padding','compact','TileSpacing','compact');
 
 for expIdx = 1:numel(experimental_groups)
     gl = curves_full(expIdx).gl;
-    nexttile; hold on;
 
     % Shaded curves
     % mkEB = @(y, sem) [sem(:)'; min(sem(:)', y(:)')];  % upper=sem, lower=clamped to not go below 0
@@ -242,10 +244,6 @@ for expIdx = 1:numel(experimental_groups)
     curves_full(expIdx).ciLow_S = -(curves_full(expIdx).ciLow_S - curves_full(expIdx).y_S);
     curves_full(expIdx).ciLow_C = -(curves_full(expIdx).ciLow_C - curves_full(expIdx).y_C);
 
-    hSmI = shadedErrorBar(time, curves_full(expIdx).y_SmI,[curves_full(expIdx).ciUp_SmI;curves_full(expIdx).ciLow_SmI], {'Color',colors_full(3,:),'LineWidth',2},   true);
-    hS   = shadedErrorBar(time, curves_full(expIdx).y_S,[curves_full(expIdx).ciUp_S;curves_full(expIdx).ciLow_S],   {'Color',colors_full(1,:),'LineWidth',1.5}, true);
-    hC   = shadedErrorBar(time, curves_full(expIdx).y_C,[curves_full(expIdx).ciUp_C;curves_full(expIdx).ciLow_C],   {'Color',colors_full(2,:),'LineWidth',1.5}, true);
-
     obs_S   = curves_full(expIdx).y_S(:)';
     obs_C   = curves_full(expIdx).y_C(:)';
     obs_SmI = curves_full(expIdx).y_SmI(:)';
@@ -272,17 +270,17 @@ for expIdx = 1:numel(experimental_groups)
 
             % Readding the mean shuff null to the baseline to compute pvalues, 
             % since it was subtracted to compute the mean profiles
-            meanSh = curves_full(expIdx).null_S;
-            N_null   = numel(meanSh(:));
-            p_S = (sum(curves_full(expIdx).y_S+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+            meanSh_S = curves_full(expIdx).null_S;
+            N_null   = numel(meanSh_S(:));
+            p_S = (sum(curves_full(expIdx).y_S+mean(meanSh_S)<meanSh_S(:))+1)/(N_null + 1);
             
-            meanSh = curves_full(expIdx).null_C;
-            N_null   = numel(meanSh(:));
-            p_C = (sum(curves_full(expIdx).y_C+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+            meanSh_C = curves_full(expIdx).null_C;
+            N_null   = numel(meanSh_C(:));
+            p_C = (sum(curves_full(expIdx).y_C+mean(meanSh_C)<meanSh_C(:))+1)/(N_null + 1);
 
-            meanSh = curves_full(expIdx).null_SmI;
-            N_null   = numel(meanSh(:));
-            p_SmI = (sum(curves_full(expIdx).y_SmI+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+            meanSh_SmI = curves_full(expIdx).null_SmI;
+            N_null   = numel(meanSh_SmI(:));
+            p_SmI = (sum(curves_full(expIdx).y_SmI+mean(meanSh_SmI)<meanSh_SmI(:))+1)/(N_null + 1);
     end
 
     % BH-FDR over post-stimulus window
@@ -303,11 +301,18 @@ for expIdx = 1:numel(experimental_groups)
     h_SmI(mask) = hsi;
     h_SmI(h_S==0)=0;
 
+    % Plot all info theory lines
+    figure(all_profiles)
+    nexttile; hold on;
     % Significance markers (staggered below yTop)
     ylim(common_ylim);
     yl = ylim; yl = yl*1.2; yTop = yl(2); ySpan = yl(2) - yl(1);
     offsets = [0.05, 0.09, 0.13, 0.17];  % fraction below yTop
     ylim(yl);
+
+    hSmI = shadedErrorBar(time, curves_full(expIdx).y_SmI,[curves_full(expIdx).ciUp_SmI;curves_full(expIdx).ciLow_SmI], 'LineProps', {'Color',colors_full(3,:),'LineWidth',2},   'PatchSaturation',0.3);
+    hS   = shadedErrorBar(time, curves_full(expIdx).y_S,[curves_full(expIdx).ciUp_S;curves_full(expIdx).ciLow_S], 'LineProps',   {'Color',colors_full(1,:),'LineWidth',1.5},   'PatchSaturation',0.3);
+    hC   = shadedErrorBar(time, curves_full(expIdx).y_C,[curves_full(expIdx).ciUp_C;curves_full(expIdx).ciLow_C], 'LineProps',   {'Color',colors_full(2,:),'LineWidth',1.5},   'PatchSaturation',0.3);
 
     plot(time(h_S),   (yTop - offsets(1)*ySpan)*ones(nnz(h_S),  1), 'o', 'Color',colors_full(1,:), 'MarkerSize',4, 'LineWidth',1.0);
     plot(time(h_C),   (yTop - offsets(2)*ySpan)*ones(nnz(h_C),  1), 'o', 'Color',colors_full(2,:), 'MarkerSize',4, 'LineWidth',1.0);
@@ -339,8 +344,51 @@ for expIdx = 1:numel(experimental_groups)
     else
         yticklabels([]); ylabel([]);
     end
+
+    % Plot shuff null hypothesis
+    figure(null_hyp)
+    nexttile; hold on;
+
+    % Significance markers (staggered below yTop)
+    ylim(common_ylim);
+    yl = ylim; yl = yl*1.2; yTop = yl(2); ySpan = yl(2) - yl(1);
+    offsets = [0.05, 0.09, 0.13, 0.17];  % fraction below yTop
+    ylim(yl);
+
+    hS   = plot(time, curves_full(expIdx).y_S+mean(meanSh_S(:)), 'color',colors_full(1,:), 'LineWidth',2);
+    plot(time(h_S),   (yTop - offsets(1)*ySpan)*ones(nnz(h_S),  1), 'o', 'Color',colors_full(1,:), 'MarkerSize',4, 'LineWidth',1.0);
+    % plot(time(h_CmI), (yTop - offsets(4)*ySpan)*ones(nnz(h_CmI),1), 'o', 'Color',colors_full(4,:), 'MarkerSize',4, 'LineWidth',1.0);
+
+    prcLine = yline(prctile(meanSh_S(:),95),'r','LineWidth',2);
+    yline(0,'k','LineWidth',1)
+
+    % Event lines
+    xStimOn  = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
+                xline(stim_off,'--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
+    medRT = medianRT_condition.(gl);
+    if ~isnan(medRT)
+        xMRT = xline(medRT, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    else
+        xMRT = gobjects(1);
+    end
+
+    xlim([1.4-1.5, 3.1-1.5]);
+    grid on; box off;
+    xlabel('Time [s]'); ylabel('Information [bits]');
+    title(plot_labels{expIdx});
+
+    if expIdx == numel(experimental_groups)
+        legend([hS, prcLine,  xStimOn, xMRT], ...
+            {'I(S;R)', '95th null percentile', 'Stim on/off', 'Median RT'}, 'Location',[0.83,0.41,0.26,0.25]);
+    else
+    end
+    if expIdx==1
+    else
+        yticklabels([]); ylabel([]);
+    end
 end
 
+figure(all_profiles)
 % Export
 set(gcf,'Renderer','painters');
 set(findall(gcf,'-property','FontName'),  'FontName',  'Arial');
@@ -358,3 +406,20 @@ print(gcf,'-dsvg',plot_filename);
 exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
 exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
 
+figure(null_hyp)
+% Export
+set(gcf,'Renderer','painters');
+set(findall(gcf,'-property','FontName'),  'FontName',  'Arial');
+set(findall(gcf,'-property','FontSize'),  'FontSize',  10);
+set(findall(gcf,'-property','FontUnits'), 'FontUnits', 'points');
+set(findall(gcf,'-property','Interpreter'),'Interpreter','none');
+
+w = 20; h = 10;
+set(gcf,'Units','centimeters','Position',[2 2 w h], ...
+        'PaperUnits','centimeters','PaperSize',[w h], ...
+        'PaperPosition',[0 0 w h],'PaperPositionMode','manual');
+
+plot_filename = [params.plotsPath, 'info_full_nullhyp_old_design'];
+print(gcf,'-dsvg',plot_filename);
+exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
+exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
