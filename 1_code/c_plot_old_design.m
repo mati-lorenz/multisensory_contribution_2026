@@ -4,36 +4,16 @@
 
 clear all; close all; clc;
 
-% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-% params.mainPath     = fullfile(locscript, '..'); 
-% params.dataPath     = fullfile(params.mainPath,"0_data","external");
-% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-% params.resultsPath  = fullfile(params.mainPath,'2_results');
-% 
-% load([params.resultsPath,'/old_design_results.mat'])
-% 
-% params.mainPath     = tmp_mainPath; 
-% params.plotsPath  = fullfile(params.mainPath,'3_plots\');
 rng(0)
-set(groot, 'defaultTextFontName', 'Arial');
-set(groot, 'defaultAxesFontName', 'Arial');
-set(groot, 'defaultLegendFontName', 'Arial');
-% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\';
+[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
-% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
+params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile(params.mainPath,'2_results');
 
 RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
-
-if ~exist(params.plotsPath,'dir')
-    mkdir(params.plotsPath)
-end
 
 %% PLOT NEURAL RESULTS
 
