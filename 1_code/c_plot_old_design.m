@@ -4,17 +4,32 @@
 
 clear all; clc;
 
-[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+% params.mainPath     = fullfile(locscript, '..'); 
+% params.dataPath     = fullfile(params.mainPath,"0_data","external");
+% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+% params.resultsPath  = fullfile(params.mainPath,'2_results');
+% 
+% load([params.resultsPath,'/old_design_results.mat'])
+% 
+% params.mainPath     = tmp_mainPath; 
+% params.plotsPath  = fullfile(params.mainPath,'3_plots\');
+rng(0)
+set(groot, 'defaultTextFontName', 'Arial');
+set(groot, 'defaultAxesFontName', 'Arial');
+set(groot, 'defaultLegendFontName', 'Arial');
+% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+locscript           = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
-params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile(params.mainPath,'2_results');
+% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile('C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
 
-load([params.resultsPath,'/old_design_results.mat'])
-
-params.mainPath     = tmp_mainPath; 
-params.plotsPath  = fullfile(params.mainPath,'3_plots\');
+RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
+load(RESULTS_FILE);
+params.plotsPath  = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
 
 if ~exist(params.plotsPath,'dir')
     mkdir(params.plotsPath)
@@ -79,6 +94,8 @@ end
 
 %%
 %% Plot: I(S;R), I(R;C), Pure Stimulus [S-I], Pure Choice [C-I] with one-tailed FDR
+
+stats_to_use = 'permutation'; % either 'ttest' or 'permutation
 
 colors_full = [0.20, 0.45, 0.80;   % I(S;R)   - dark blue
                0.80, 0.20, 0.20;   % I(R;C)   - dark red
@@ -229,7 +246,6 @@ for expIdx = 1:numel(experimental_groups)
     hS   = shadedErrorBar(time, curves_full(expIdx).y_S,[curves_full(expIdx).ciUp_S;curves_full(expIdx).ciLow_S],   {'Color',colors_full(1,:),'LineWidth',1.5}, true);
     hC   = shadedErrorBar(time, curves_full(expIdx).y_C,[curves_full(expIdx).ciUp_C;curves_full(expIdx).ciLow_C],   {'Color',colors_full(2,:),'LineWidth',1.5}, true);
 
-    % One-tailed (upper) empirical p-values: P(null >= obs)
     obs_S   = curves_full(expIdx).y_S(:)';
     obs_C   = curves_full(expIdx).y_C(:)';
     obs_SmI = curves_full(expIdx).y_SmI(:)';
@@ -247,10 +263,27 @@ for expIdx = 1:numel(experimental_groups)
     % Nn_CmI = numel(null_CmI);
 
     % One-tailed upper: P(null >= obs)
-    [~,p_S]=ttest(curves(expIdx).cells_S,0,"Tail","right");
-    [~,p_C]=ttest(curves(expIdx).cells_C,0,"Tail","right");
-    [~,p_SmI]=ttest(curves(expIdx).cells_SmI,0,"Tail","right");
-    % p_CmI = arrayfun(@(v) (sum(null_CmI >= v) + 1) / (Nn_CmI + 1), obs_CmI);
+    switch stats_to_use
+        case 'ttest'
+            [~,p_S]=ttest(curves_full(expIdx).cells_S,0,"Tail","right");
+            [~,p_C]=ttest(curves_full(expIdx).cells_C,0,"Tail","right");
+            [~,p_SmI]=ttest(curves_full(expIdx).cells_SmI,0,"Tail","right");
+        case 'permutation'
+
+            % Readding the mean shuff null to the baseline to compute pvalues, 
+            % since it was subtracted to compute the mean profiles
+            meanSh = curves_full(expIdx).null_S;
+            N_null   = numel(meanSh(:));
+            p_S = (sum(curves_full(expIdx).y_S+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+            
+            meanSh = curves_full(expIdx).null_C;
+            N_null   = numel(meanSh(:));
+            p_C = (sum(curves_full(expIdx).y_C+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+
+            meanSh = curves_full(expIdx).null_SmI;
+            N_null   = numel(meanSh(:));
+            p_SmI = (sum(curves_full(expIdx).y_SmI+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+    end
 
     % BH-FDR over post-stimulus window
     mask = time >= 0;

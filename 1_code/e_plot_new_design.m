@@ -10,16 +10,31 @@
 % clearvars; close all; clc;
 
 %% -------------------- Config --------------------
-[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+% params.mainPath     = fullfile(locscript, '..'); 
+% params.dataPath     = fullfile(params.mainPath,"0_data","external");
+% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+% params.resultsPath  = fullfile(params.mainPath,'2_results');
+% 
+% RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
+% load(RESULTS_FILE);
+% params.plotsPath  = fullfile(params.mainPath,'3_plots');
+rng(0)
+set(groot, 'defaultTextFontName', 'Arial');
+set(groot, 'defaultAxesFontName', 'Arial');
+set(groot, 'defaultLegendFontName', 'Arial');
+% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
+locscript           = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\';
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
-params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile(params.mainPath,'2_results');
+% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile('C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
 
 RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = fullfile(params.mainPath,'3_plots');
+params.plotsPath  = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-20-2026\3_plots\';
 
 if ~exist(params.plotsPath,'dir')
     mkdir(params.plotsPath)
@@ -134,6 +149,8 @@ function plotAllInfoPanelsFull( ...
     experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
     plot_labels, time_axe, ...
     stim_on, stim_off, resp_on, resp_off, pooled_rt, params)
+
+stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 
 % Colors: [I(S;R); I(R;C); Pure Stimulus (S-I); Pure Choice (C-I)]
 colors = [0.20, 0.45, 0.80;   % I(S;R)   - dark blue
@@ -258,16 +275,32 @@ for expIdx = 1:numel(experimental_groups)
     curves(expIdx).ciLow_S = -(curves(expIdx).ciLow_S - curves(expIdx).y_S);
     curves(expIdx).ciLow_C = -(curves(expIdx).ciLow_C - curves(expIdx).y_C);
 
-    hSmI = shadedErrorBar(time_axe, curves(expIdx).y_SmI,[curves(expIdx).ciUp_SmI;curves(expIdx).ciLow_SmI], {'Color',colors(3,:),'LineWidth',2},   true);
-    hS   = shadedErrorBar(time_axe, curves(expIdx).y_S,[curves(expIdx).ciUp_S;curves(expIdx).ciLow_S],   {'Color',colors(1,:),'LineWidth',1.5}, true);
-    hC   = shadedErrorBar(time_axe, curves(expIdx).y_C,[curves(expIdx).ciUp_C;curves(expIdx).ciLow_C],   {'Color',colors(2,:),'LineWidth',1.5}, true);
+    hSmI = shadedErrorBar(time_axe, curves(expIdx).y_SmI,[curves(expIdx).ciUp_SmI;curves(expIdx).ciLow_SmI], {'Color',colors(3,:),'LineWidth',2},   'PatchSaturation',0.5);
+    hS   = shadedErrorBar(time_axe, curves(expIdx).y_S,[curves(expIdx).ciUp_S;curves(expIdx).ciLow_S],   {'Color',colors(1,:),'LineWidth',1.5},   'PatchSaturation',0.5);
+    hC   = shadedErrorBar(time_axe, curves(expIdx).y_C,[curves(expIdx).ciUp_C;curves(expIdx).ciLow_C],   {'Color',colors(2,:),'LineWidth',1.5},   'PatchSaturation',0.5);
 
     % --- One-tailed p-values
 
-    [~,p_S]=ttest(curves(expIdx).cells_S,0,"Tail","right");
-    [~,p_C]=ttest(curves(expIdx).cells_C,0,"Tail","right");
-    [~,p_SmI]=ttest(curves(expIdx).cells_SmI,0,"Tail","right");
+    switch stats_to_use
+        case 'ttest'
+            [~,p_S]=ttest(curves(expIdx).cells_S,0,"Tail","right");
+            [~,p_C]=ttest(curves(expIdx).cells_C,0,"Tail","right");
+            [~,p_SmI]=ttest(curves(expIdx).cells_SmI,0,"Tail","right");
+        case 'permutation'
+            % Readding the mean shuff null to the baseline to compute pvalues, 
+            % since it was subtracted to compute the mean profiles
+            meanSh = curves(expIdx).null_S;
+            N_null   = numel(meanSh(:));
+            p_S = (sum(curves(expIdx).y_S+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+            
+            meanSh = curves(expIdx).null_C;
+            N_null   = numel(meanSh(:));
+            p_C = (sum(curves(expIdx).y_C+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
 
+            meanSh = curves(expIdx).null_SmI;
+            N_null   = numel(meanSh(:));
+            p_SmI = (sum(curves(expIdx).y_SmI+mean(meanSh)<meanSh(:))+1)/(N_null + 1);
+    end
     % --- BH-FDR (post-stimulus window only)
     mask = time_axe >= 0;
     q    = 0.05; % false discovery rate
@@ -276,7 +309,7 @@ for expIdx = 1:numel(experimental_groups)
     h_C   = false(size(p_C));
     h_SmI = false(size(p_SmI));
     
-    [hs,  ~] = bh_fdr(p_S(mask),   q, 'dep');
+    [hs, ~] = bh_fdr(p_S(mask),   q, 'dep');
     [hc,  ~] = bh_fdr(p_C(mask),   q, 'dep');
     [hsi, ~] = bh_fdr(p_SmI(mask), q, 'dep');
 
