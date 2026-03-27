@@ -20,7 +20,6 @@ params.resultsPath  = fullfile(params.mainPath,'2_results');
 
 RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = fullfile(params.mainPath,'3_plots');
 
 % Groups & labels shown in plots
 experimental_groups = { ...
@@ -345,7 +344,7 @@ for expIdx = 1:numel(experimental_groups)
     % --- Significance markers (staggered vertically near top)
     figure(null_hyp)
     nexttile; hold on;
-    hS   = plot(time_axe, curves(expIdx).y_S+mean(meanSh_S(:)), 'color',colors(1,:), 'LineWidth',2);
+    hS   = plot(time_axe, curves(expIdx).y_S, 'color',colors(1,:), 'LineWidth',2);
 
     ylim(common_ylim);
     yl = ylim; yl = yl*1.2; yTop = yl(2); ySpan = yl(2) - yl(1);
@@ -355,7 +354,7 @@ for expIdx = 1:numel(experimental_groups)
     plot(time_axe(h_S),   (yTop - offsets(1)*ySpan) * ones(nnz(h_S),  1), 'o', 'Color', colors(1,:), 'MarkerSize',4, 'LineWidth',1.0);
     % plot(time_axe(h_CmI), (yTop - offsets(4)*ySpan) * ones(nnz(h_CmI),1), 'o', 'Color', colors(4,:), 'MarkerSize',4, 'LineWidth',1.0);
 
-    prcLine = yline(prctile(meanSh_S(:),95),'r','LineWidth',2);
+    prcLine = yline(prctile(meanSh_S(:),95)-mean(meanSh_S(:)),'r','LineWidth',2);
     yline(0,'k','LineWidth',1)
 
     % --- Event lines

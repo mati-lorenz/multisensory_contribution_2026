@@ -8,22 +8,16 @@ rng(0)
 set(groot, 'defaultTextFontName', 'Arial');
 set(groot, 'defaultAxesFontName', 'Arial');
 set(groot, 'defaultLegendFontName', 'Arial');
-% [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
-locscript           = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\';
+
+[locscript, ~, ~]   = fileparts(mfilename('fullpath'));
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
-% params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
-% params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile('C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi','2_results');
+params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
+params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
+params.resultsPath  = fullfile(params.mainPath,'2_results');
 
 RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
 load(RESULTS_FILE);
-params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
-
-params.plotsPath  = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\Mar-27-2026\3_plots\';
-if ~exist(params.plotsPath,'dir')
-    mkdir(params.plotsPath)
-end
 %% Pooling info results across sessions
 rng(0)
 clear pooled_i_sr pooled_i_rc experimental_groups
@@ -297,3 +291,34 @@ print(gcf,'-dsvg',plot_filename);
 exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
 exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
 
+% Plot activity differences raster
+plot_filename = [params.plotsPath, 'go_nogo_activity_raster_new_design'];
+mRT = prctile(pooledRTs_condition.expertWithWhiskers, 50);
+
+figure('Position',[2654,15,306,420]); 
+single_cell_diff = (pooled_calcium_traces.expertWithWhiskers.PSTH.S1-pooled_calcium_traces.expertWithWhiskers.PSTH.S0)*100;
+[val,idxs] = max(abs(single_cell_diff),[],2);
+rows = (1:size(single_cell_diff,1))';
+linIdx = sub2ind(size(single_cell_diff), rows, idxs);
+
+vals_nonabs = single_cell_diff(linIdx);
+[~,sort_idxs] = sort(vals_nonabs);
+
+imagesc(time_axe,1:size(pooled_calcium_traces.expertWithWhiskers.PSTH.S1,1),single_cell_diff(sort_idxs,:))
+cmap = minmax_colormap_br();
+colormap(cmap)
+c=colorbar();
+c.Label.String = 'Go - nogo activity';
+clim([-50,50])
+xline(0,'k')
+xline(1.5,'k')
+xline(2.13,'g')
+xline(3.63,'g')
+xlabel('time [s]')
+ylabel('cells')
+xlim(xLimits);
+
+title('Expert with whiskers go - no-go raster')
+print(gcf,'-dsvg',plot_filename);
+exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
+exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');

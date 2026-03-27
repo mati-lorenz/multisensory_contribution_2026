@@ -335,11 +335,11 @@ for expIdx = 1:numel(experimental_groups)
     offsets = [0.05, 0.09, 0.13, 0.17];  % fraction below yTop
     ylim(yl);
 
-    hS   = plot(time, curves_full(expIdx).y_S+mean(meanSh_S(:)), 'color',colors_full(1,:), 'LineWidth',2);
+    hS   = plot(time, curves_full(expIdx).y_S, 'color',colors_full(1,:), 'LineWidth',2);
     plot(time(h_S),   (yTop - offsets(1)*ySpan)*ones(nnz(h_S),  1), 'o', 'Color',colors_full(1,:), 'MarkerSize',4, 'LineWidth',1.0);
     % plot(time(h_CmI), (yTop - offsets(4)*ySpan)*ones(nnz(h_CmI),1), 'o', 'Color',colors_full(4,:), 'MarkerSize',4, 'LineWidth',1.0);
 
-    prcLine = yline(prctile(meanSh_S(:),95),'r','LineWidth',2);
+    prcLine = yline(prctile(meanSh_S(:),95)-mean(meanSh_S(:)),'r','LineWidth',2);
     yline(0,'k','LineWidth',1)
 
     % Event lines
