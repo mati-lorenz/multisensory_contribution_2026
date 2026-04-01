@@ -55,6 +55,9 @@ for expIdx = 1:numel(experimental_groups)
     pooled_calcium_traces.(groupLabel).PSTH.S1Sh = [];
     BP_condition.(groupLabel) = [];
     pooledRTs_condition.(groupLabel) = [];
+    nLicksStim_condition.(groupLabel) = [];
+    nLicksPost_condition.(groupLabel) = [];
+    stim_per_trial.(groupLabel) = [];
 end
 
 n_shuffles = 35;
@@ -112,6 +115,17 @@ for subj = 1:numel(subjects)
                 
                 pooledRTs = [pooledRTs, sessInfo.(subjLab).(sessLab).RTs'];
                 pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition), sessInfo.(subjLab).(sessLab).RTs'];
+                nLicksStim_condition.(expCondition) = [ ...
+                    nLicksStim_condition.(expCondition), ...
+                    sessInfo.(subjLab).(sessLab).nLicksStim'];
+                
+                nLicksPost_condition.(expCondition) = [ ...
+                    nLicksPost_condition.(expCondition), ...
+                    sessInfo.(subjLab).(sessLab).nLicksPost'];
+                
+                stim_per_trial.(expCondition) = [ ...
+                    stim_per_trial.(expCondition), ...
+                    sessInfo.(subjLab).(sessLab).S'];
             end
         end
     end
@@ -328,3 +342,77 @@ title('Expert with whiskers go - no-go raster')
 print(gcf,'-dsvg',plot_filename);
 exportgraphics(gcf,[plot_filename, '.png'],'Resolution',300);
 exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundColor','white');
+
+%% Histograms
+%% N licks distributions
+% Note: uses the 5-condition experimental_groups and plot_labels redefined above
+% (i.e. without 'pre'), matching the PSTH plots in this script.
+xLims = [0, 18];
+edges = linspace(xLims(1), xLims(2), 15);
+ 
+% --- Stimulus window ---
+figure('Color', 'w', 'Position', [200, 200, 1200, 300])
+for expIdx = 1:numel(experimental_groups)
+    expCondition = experimental_groups{expIdx};
+    if iscell(expCondition)
+        expCondition = expCondition{1};
+    end
+ 
+    subplot(1, 5, expIdx)
+    hold on
+ 
+    nogo_stim = nLicksStim_condition.(expCondition)( ...
+        stim_per_trial.(expCondition) == 0 & ...
+        ~isnan(nLicksStim_condition.(expCondition)));
+    go_stim   = nLicksStim_condition.(expCondition)( ...
+        stim_per_trial.(expCondition) == 1 & ...
+        ~isnan(nLicksStim_condition.(expCondition)));
+ 
+    histogram(nogo_stim, edges, 'Normalization', 'probability',  'FaceColor', color_S0, 'LineWidth', 1.5)
+    histogram(go_stim,   edges, 'Normalization', 'probability',  'FaceColor', color_S1, 'LineWidth', 1.5)
+ 
+    [~, p] = ttest2(nogo_stim, go_stim);
+ 
+    if expIdx == 1
+        legend('No-go', 'Go')
+    end
+    title([plot_labels{expIdx}, ', p = ', num2str(p)])
+    xlabel('# licks')
+    ylabel('Prob.')
+    xlim([xLims(1), xLims(2)])
+end
+sgtitle('Number of licks distributions for the go and no-go stimuli, stimulus window')
+ 
+% --- Post-stimulus window ---
+figure('Color', 'w', 'Position', [200, 200, 1200, 300])
+for expIdx = 1:numel(experimental_groups)
+    expCondition = experimental_groups{expIdx};
+    if iscell(expCondition)
+        expCondition = expCondition{1};
+    end
+ 
+    subplot(1, 5, expIdx)
+    hold on
+ 
+    nogo_post = nLicksPost_condition.(expCondition)( ...
+        stim_per_trial.(expCondition) == 0 & ...
+        ~isnan(nLicksPost_condition.(expCondition)));
+    go_post   = nLicksPost_condition.(expCondition)( ...
+        stim_per_trial.(expCondition) == 1 & ...
+        ~isnan(nLicksPost_condition.(expCondition)));
+ 
+    histogram(nogo_post, edges, 'Normalization', 'probability',  'FaceColor', color_S0, 'LineWidth', 1.5)
+    histogram(go_post,   edges, 'Normalization', 'probability',  'FaceColor', color_S1, 'LineWidth', 1.5)
+ 
+    [~, p] = ttest2(nogo_post, go_post);
+ 
+    if expIdx == 1
+        legend('No-go', 'Go')
+    end
+    title([plot_labels{expIdx}, ', p = ', num2str(p)])
+    xlabel('# licks')
+    ylabel('Prob.')
+    xlim([xLims(1), xLims(2)])
+end
+sgtitle('Number of licks distributions for the go and no-go stimuli, post stimulus')
+ 
