@@ -45,7 +45,7 @@ Sessions and subjects listed in `SESSIONS_TO_SKIP` / `SUBJECTS_TO_SKIP` are excl
 
 ### `b_analysis_old_design.m` — Information-theoretic analysis, old design (MATLAB)
 
-Main analysis script for the dataset collected under the original experimental design (up to December 2022).
+Main analysis script for the dataset collected under the original experimental design (version 1 of the task).
 
 For each session it:
 - Loads preprocessed neural data and behavioral metadata
@@ -58,14 +58,14 @@ For each session it:
 
 ### `c_plot_old_design.m` — Information timecourse plots, old design (MATLAB)
 
-Loads `old_design_results.mat` and produces publication-quality timecourse plots of information measures across experimental conditions.
+Loads `old_design_results.mat` and produces publication-quality timecourse plots of information measures across experimental conditions (Fig. 4).
 
 For each condition it:
 - Pools I(S;R), I(R;C), and intersection information (II) across neurons and sessions
-- Subtracts a pre-stimulus baseline and computes the pure stimulus component (I(S;R) − II, zero-thresholded)
-- Builds shuffle-based null distributions from the pre-stimulus window
+- Subtracts a pre-stimulus baseline and computes the pure stimulus component (I(S;R) − II)
+- Builds shuffle-based null distributions
 - Applies one-tailed Benjamini–Hochberg FDR correction (q = 0.05, dependency-adjusted) over the post-stimulus window
-- Plots all four curves with shaded ±1.96 SEM error bars and significance markers
+- Plots all four curves with shaded ±1.96 SEM error bars and significance markers, rectifying mean and errorbars by setting negative value to zero
 
 Experimental conditions plotted: `expertWithWhiskers`, `trim`, `fan`, `trimfan`, `trimmmz`.
 
@@ -75,13 +75,14 @@ Output: `3_plots/info_full_old_design.{svg,png,pdf}`
 
 ### `c_trace_old_design.m` — Calcium trace plots with shuffle null, old design (MATLAB)
 
-Loads `old_design_results.mat` and plots condition-averaged calcium traces (ΔF/F₀) for the old experimental design, with a shuffle-based significance test on the stimulus-evoked difference.
+Loads `old_design_results.mat` and plots condition-averaged calcium traces (ΔF/F₀) for the old experimental design (Fig. 3), with a permutation test to compare the mean evoked Go - NoGo responses, and plots the number of licks histograms across Go and No-go trials (Supp. Fig. 5).
 
 For each condition it:
 - Pools per-stimulus PSTHs (S0 = no-go, S1 = go) across sessions
 - Generates shuffle null distributions by randomly permuting trial labels within sessions (parallelised with `parfor`)
 - Applies BH-FDR correction over the post-stimulus window to identify significant timepoints in the Go − No-go difference
-- Produces a 2-row tiled layout: top row shows mean ± 1.96 SEM traces per stimulus; bottom row shows the Go − No-go difference with significance markers
+- Produces a 2-row tiled layout: top row shows mean ± 1.96 SEM traces per stimulus; bottom row shows the Go − No-go difference (shaded areas showing the 95% CI of the permutation null distribution) with significance markers
+- Plot histograms and statistical comparisons of number of licks between go trials (hits) and no-go trials (false alarms) during the stimulus presentation window.
 
 Output: `3_plots/traces_old_design.{svg,png,pdf}`
 
