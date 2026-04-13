@@ -279,7 +279,7 @@ for expIdx = 1:numel(experimental_groups)
     h_S(mask)   = hs;
     h_C(mask)   = hc;
     h_SmI(mask) = hsi;
-    h_SmI(h_S==0)=0;
+    % h_SmI(h_S==0)=0;
 
     % Plot all info theory lines
     figure(all_profiles)
