@@ -16,9 +16,11 @@ params.mainPath     = fullfile(locscript, '..');
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
 params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile(params.mainPath,'2_results');
+% params.resultsPath  = fullfile(params.mainPath,'2_results');
+params.resultsPath = 'D:\Zanchi_data\results_submitted';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_patched.mat');
+
 load(RESULTS_FILE);
 
 % Groups & labels shown in plots

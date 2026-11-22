@@ -12,6 +12,7 @@ runName = 'new_design_results'; % name of the run, appearing in the results file
 [locscript, ~, ~]   = fileparts(mfilename('fullpath'));
 params.mainPath     = fullfile(locscript, '..'); 
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
+params.dataPath = 'D:\Zanchi_data\Zanchi_data_4_Mati.zip\Zanchi_data_4_Mati\citeON_Results';
 params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 params.resultsPath  = fullfile(params.mainPath,'2_results');

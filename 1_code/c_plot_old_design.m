@@ -10,7 +10,8 @@ params.mainPath     = fullfile(locscript, '..');
 params.dataPath     = fullfile(params.mainPath,"0_data","external");
 params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
-params.resultsPath  = fullfile(params.mainPath,'2_results');
+% params.resultsPath  = fullfile(params.mainPath,'2_results');
+params.resultsPath = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
 RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
 load(RESULTS_FILE);

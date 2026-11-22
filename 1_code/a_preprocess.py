@@ -94,26 +94,23 @@ for batch in BATCHES:
         # between_sess_behav = load_between_session_data(subject, batch)
         # recorded_sess = (between_sess_behav.FramesTrial.dropna().index
         #                  if between_sess_behav is not None else [])
-        try:
-            between_sess_behav = load_between_session_data(subject, batch)
-            recorded_sess = between_sess_behav[between_sess_behav.FramesTrial.notna()].index;
-        except:
-            del between_sess_behav
 
-        sess_count = 0
-        for session in os.listdir(subject_path):
+        # Frames per trial for each session, looked up by DATE (YYYYMMDD) instead of by position
+        frames_by_date = {}
+        between_sess_behav = load_between_session_data(subject, batch)
+        if between_sess_behav is not None and 'FramesTrial' in between_sess_behav.columns:
+            ok = between_sess_behav['FramesTrial'].notna()
+            dates = pd.to_datetime(between_sess_behav.loc[ok, 'Day'], errors='coerce').dt.strftime('%Y%m%d')
+            frames_by_date = dict(zip(dates, between_sess_behav.loc[ok, 'FramesTrial'].astype(int)))
+
+        for session in sorted(os.listdir(subject_path)):
             session_path = os.path.join(subject_path, session)
-            
+
             # Skip non-directory entries and unwanted sessions
             if not os.path.isdir(session_path) or session in SESSIONS_TO_SKIP:
                 continue
-            
-            print(f"Processing session {session} ({sess_count})")
-            
-            trial_len = (int(between_sess_behav.FramesTrial[recorded_sess[sess_count]])
-                         if 'between_sess_behav' in locals() and sess_count < len(recorded_sess)
-                         else DEFAULT_TRIAL_LEN)
-            
+
+            trial_len = frames_by_date.get(session[:8], DEFAULT_TRIAL_LEN)
+            print(f"Processing session {session}: {trial_len} frames/trial")
             process_session(subject_path, subject, session, trial_len)
-            sess_count += 1
 
