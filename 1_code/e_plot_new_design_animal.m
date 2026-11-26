@@ -22,9 +22,9 @@ params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
 params.resultsPath = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_patched.mat');
 load(RESULTS_FILE);
-params.plotsPath = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\plots';
+params.plotsPath = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
 
 % Groups & labels shown in plots
 experimental_groups = { ...
