@@ -127,7 +127,7 @@ for cell = 1:sessInfo.(subjName).(sessName).nCells
                 % csh = cc(1,shIdxsC(sIdx,:));
                 % Since the distribution of licks is discrete it might matter where
                 % the equal is. Computing for stim window
-                if (it<46) && (it>30)
+                if (it<46) && (it>15)
                     Rsh = R(1,shIdxs(sIdx,:));
                     tmp_i_srSh(cell,it,sIdx) = cell2mat(MI({Rsh,ss},{'I(A;B)'},time_opts));
                     tmp_i_rcSh(cell,it,sIdx) = cell2mat(MI({Rsh,cc},{'I(A;B)'},time_opts));

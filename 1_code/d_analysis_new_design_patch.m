@@ -9,13 +9,17 @@
 clear; clc;
 
 % ----------------------------- settings -----------------------------
-dataRoot   = 'D:\Zanchi_data\Zanchi_data_4_Mati';                       % contains citeON_Results and Behavior_Data
-resultsIn  = 'D:\Zanchi_data\results_submitted\new_design_results.mat';
-resultsOut = 'D:\Zanchi_data\results_submitted\new_design_results_patched.mat';
+dataRoot   = 'E:\Zanchi_data\Zanchi_data_4_Mati';                       % contains citeON_Results and Behavior_Data
+resultsIn  = 'E:\Zanchi_data\results_submitted\new_design_results.mat';
+resultsOut = 'E:\Zanchi_data\results_submitted\new_design_results_patched.mat';
 
 toRecompute = { ...
     'batch109', 'subject395', '20240709_whiskers&fanipsi2'; ...
-    'batch109', 'subject395', '20240710_whiskers&fanipsi3'};
+    'batch109', 'subject395', '20240710_whiskers&fanipsi3'; ...
+    % 'batch109', 'subject395', '20240701_expert2'; ...
+    % 'batch109', 'subject395', '20240702_expert3'; ...
+    'batch109', 'subject398', '20240813_trim2'}; 
+
 % Optional, has no effect on the results: 398/0820 is also correctly preprocessed now,
 % but the loader drops it anyway (only 3 lick trials). Uncomment to refresh its sessInfo entry:
 % toRecompute(end+1,:) = {'batch109', 'subject398', '20240820_trim&fanipsi1'};
