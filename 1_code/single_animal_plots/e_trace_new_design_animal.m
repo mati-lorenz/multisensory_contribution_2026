@@ -20,7 +20,7 @@ params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
 params.resultsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_patched.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_revised.mat');   % d_analysis_new_design_patch_v2.m
 load(RESULTS_FILE);
 params.plotsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
 
@@ -55,7 +55,8 @@ for expIdx = 1:numel(experimental_groups)
     pooled_calcium_traces.(groupLabel).PSTH.S1Sh = [];
     animal_id.(groupLabel) = strings(0,1); % [ANIMAL] animal ID of each pooled cell
     BP_condition.(groupLabel) = [];
-    pooledRTs_condition.(groupLabel) = [];
+    pooledRTs_condition.(groupLabel) = []; rt_id.(groupLabel) = strings(0,1);   % RTs and mouse of each RT
+    delays.(groupLabel) = []; delay_id.(groupLabel) = strings(0,1);           % delay (s) and mouse of each pooled session
 end
 
 n_shuffles = 35;
@@ -111,7 +112,13 @@ for subj = 1:numel(subjects)
                 pooled_calcium_traces.(expCondition).PSTH.S0Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S0Sh,tmpPSTH_S0Sh);
                 pooled_calcium_traces.(expCondition).PSTH.S1Sh = cat(1,pooled_calcium_traces.(expCondition).PSTH.S1Sh,tmpPSTH_S1Sh);
 
-                % pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition)  sessInfo.(subjLab).(sessLab).mRT(:)'];
+                % reaction times (s from trial start); sessions without RTs have mRT = [] and add nothing
+                rt_s = sessInfo.(subjLab).(sessLab).mRT(:);
+                pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition); rt_s];
+                rt_id.(expCondition) = [rt_id.(expCondition); repmat(string(subjLab), numel(rt_s), 1)];
+                % delay_ms, or 630 ms when absent (tools/session_delay_ms.m)
+                delays.(expCondition)(end+1)   = session_delay_ms(sessInfo.(subjLab).(sessLab), subjLab, sessLab) / 1000;
+                delay_id.(expCondition)(end+1) = string(subjLab);
 
                 if params.remBaselineTrials
                     BP_condition.(expCondition) = [BP_condition.(expCondition), sessInfo.(subjLab).(sessLab).performanceNoBaseline];
@@ -127,8 +134,8 @@ end
 %% Plot Neural Results - Conditional PSTHs (Tight Layout + Shared Y-Axis + Clean Y-Labels)
 
 % Parameters
-xLimits = [-.2, 3.63+.1]; % seconds
-TW_start = 1.5-1.5;
+maxDelay = max(cellfun(@(f) max([0, delays.(f)]), fieldnames(delays)));
+xLimits  = [-.2, 1.5 + maxDelay + 1.5 + .1]; % seconds, up to the latest response-window offset
 % stim_start_frame = floor(params.tFrames * 1.5 / params.trial_duration);
 time_axe = params.times-1.5;
 stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
@@ -136,8 +143,9 @@ stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 % Colors
 color_S0   = [0.8 0.1 0.1];   % red
 color_S1   = [0.1 0.2 0.9];   % blue
-color_stim = [0.5 0.5 0.5];   % gray
-color_resp = [0.2 0.7 0.2];   % green
+color_stim = [0.3 0.3 0.3];   % stimulus on/off, dashed        (same markers as the information plots)
+color_resp = [0.3 0.3 0.3];   % response window on/off, dotted
+color_rt   = [0.2 0.7 0.2];   % median RT, dashed green
 lineWidth  = 2;
 
 %% [ANIMAL] Units: one figure per mouse (individual animals) + one figure
@@ -193,12 +201,14 @@ axPSTH = gobjects(1, numel(experimental_groups));
 axDiff = gobjects(1, numel(experimental_groups));
 
 % Plotting
+legH = [];   % legend handles, from the first panel with data
 for expIdx = 1:numel(experimental_groups)
     groupLabel = experimental_groups{expIdx};
     if iscell(groupLabel); groupLabel = groupLabel{1}; end
 
-    medianRT = prctile(pooledRTs_condition.(groupLabel), 50);
-    TW_end = TW_start + medianRT;
+    rt_u = pooledRTs_condition.(groupLabel);                          % [ANIMAL] this mouse's RTs, or all
+    if unit ~= "animals", rt_u = rt_u(rt_id.(groupLabel) == unit); end
+    medianRT = median(rt_u) - 1.5;                                    % s from stimulus onset; NaN if none
 
     % --- PSTH Panel ---
     axPSTH(expIdx) = nexttile(expIdx); hold on;
@@ -259,10 +269,14 @@ for expIdx = 1:numel(experimental_groups)
     h2 = shadedErrorBar(time_axe, mS1, zc*semS1, 'LineProps', {'Color', color_S1, 'LineWidth', lineWidth},'PatchSaturation',0.3);
     plot(time_axe(sigPts), 3*ones(1,nnz(sigPts)), 'ko', 'MarkerSize',4, 'MarkerFaceColor','k');
 
-    x1=xline(1.5-1.5, '--','Color', color_stim, 'LineWidth', 1.5);
-    x2=xline(3-1.5, '--','Color', color_stim, 'LineWidth', 1.5);
-    x3=xline(3.63-1.5, '--', 'Color', color_resp, 'LineWidth', 1.5);
-    x4=xline(3.63, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    % stimulus on/off and median RT here; response window after linkaxes (resp_window_marks)
+    x1 = xline(0,   '--', 'Color', color_stim, 'LineWidth', 1.5);
+         xline(1.5, '--', 'Color', color_stim, 'LineWidth', 1.5);
+    if isfinite(medianRT)
+        xRT = xline(medianRT, '--', 'Color', color_rt, 'LineWidth', 1.5);
+    else
+        xRT = plot(NaN, NaN, '--', 'Color', color_rt, 'LineWidth', 1.5);   % no RT in this panel: legend entry only
+    end
     yline(0, 'k--');
 
     xlabel('Time [s]');
@@ -275,10 +289,7 @@ for expIdx = 1:numel(experimental_groups)
     xlim(xLimits); %ylim(yRange);
     set(gca, 'FontSize', 11); box off;
 
-    if expIdx == 1
-        legend([h1.mainLine, h2.mainLine x1 x3], 'No-go', 'Go', 'Stim. window', 'Resp. window', ...
-            'Location', 'best', 'FontSize', 9);
-    end
+    if isempty(legH), legH = [h1.mainLine, h2.mainLine, x1, xRT]; legAx = axPSTH(expIdx); end
 
     % --- Difference Panel ---
     axDiff(expIdx) = nexttile(expIdx + numel(experimental_groups)); hold on;
@@ -296,10 +307,9 @@ for expIdx = 1:numel(experimental_groups)
     plot(time_axe(sigPts), ones(1, sum(sigPts)), 'ko', ...
         'MarkerSize', 4, 'MarkerFaceColor', 'k');
 
-    x1=xline(1.5-1.5, 'Color', color_stim, 'LineWidth', 1.5);
-    x2=xline(3-1.5, 'Color', color_stim, 'LineWidth', 1.5);
-    x3=xline(3.63-1.5, '--', 'Color', color_resp, 'LineWidth', 1.5);
-    x4=xline(3.63, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    xline(0,   '--', 'Color', color_stim, 'LineWidth', 1.5);
+    xline(1.5, '--', 'Color', color_stim, 'LineWidth', 1.5);
+    if isfinite(medianRT), xline(medianRT, '--', 'Color', color_rt, 'LineWidth', 1.5); end
     yline(0, 'k--');
 
     xlabel('Time [s]');
@@ -317,6 +327,24 @@ end
 linkaxes(axPSTH(isgraphics(axPSTH)), 'y');
 linkaxes(axDiff(isgraphics(axDiff)), 'y');
 
+% Response-window onset/offset, once the y-limits are final: lines if the sessions in the panel share a delay,
+% shaded bands over the range of delays otherwise. Same marks as the information plots.
+legResp = [];
+for expIdx = 1:numel(experimental_groups)
+    if ~isgraphics(axDiff(expIdx)), continue; end                     % panel skipped (fewer than 2 rows)
+    groupLabel = experimental_groups{expIdx};
+    if iscell(groupLabel); groupLabel = groupLabel{1}; end
+    d_u = delays.(groupLabel);
+    if unit ~= "animals", d_u = d_u(delay_id.(groupLabel) == unit); end
+    hResp = resp_window_marks(axPSTH(expIdx), 1.5, d_u, color_resp, ':');
+            resp_window_marks(axDiff(expIdx), 1.5, d_u, color_resp, ':');
+    if isempty(legResp), legResp = hResp; end
+end
+if ~isempty(legH)
+    legend(legAx, [legH(1:3), legResp, legH(4)], 'No-go', 'Go', 'Stim. on/off', ...
+        'Resp. window on/off (band: range of delays)', 'Median RT', 'Location', 'best', 'FontSize', 9);
+end
+
 % Overall title
 title(t, ['Conditional PSTHs and Differences, ', char(unit)], 'FontSize', 16, 'FontWeight', 'bold', 'Interpreter', 'none'); % [ANIMAL]
 set(gcf, 'Renderer', 'painters');
@@ -328,7 +356,7 @@ exportgraphics(gcf,[plot_filename, '.pdf'],'ContentType','vector','BackgroundCol
 % Plot activity differences raster
 if unit ~= "animals" && any(animal_id.expertWithWhiskers == unit) % [ANIMAL] raster per mouse only
 plot_filename = [params.plotsPath, 'go_nogo_activity_raster_new_design_', char(unit)];
-mRT = prctile(pooledRTs_condition.expertWithWhiskers, 50);
+mRT = median(pooledRTs_condition.expertWithWhiskers(rt_id.expertWithWhiskers == unit)) - 1.5;   % this mouse; NaN if no RTs
 
 figure('Position',[2654,15,306,420]); 
 single_cell_diff = (pooled_calcium_traces.expertWithWhiskers.PSTH.S1-pooled_calcium_traces.expertWithWhiskers.PSTH.S0)*100;
@@ -346,10 +374,10 @@ colormap(cmap)
 c=colorbar();
 c.Label.String = 'Go - nogo activity';
 clim([-50,50])
-xline(0,'k')
-xline(1.5,'k')
-xline(2.13,'g')
-xline(3.63,'g')
+xline(0, '--k', 'LineWidth', 1); xline(1.5, '--k', 'LineWidth', 1);         % stimulus on/off
+resp_window_marks(gca, 1.5, delays.expertWithWhiskers(delay_id.expertWithWhiskers == unit), 'k', ':');                       % response window on/off
+uistack(findobj(gca, 'Type', 'patch'), 'top');                             % bands (if any) above the image
+if isfinite(mRT), xline(mRT, '--', 'Color', color_rt, 'LineWidth', 1.5); end  % median RT
 xlabel('time [s]')
 ylabel('cells')
 xlim(xLimits);

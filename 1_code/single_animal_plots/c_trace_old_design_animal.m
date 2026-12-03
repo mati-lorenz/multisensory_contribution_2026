@@ -16,7 +16,9 @@ params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
 params.resultsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
+% Revised results (b_analysis_old_design_patch.m): submitted sessions + 102/20211126, 863/20221207
+% (no reaction times: sessInfo.RTs = NaN). 'old_design_results.mat' = submitted set.
+RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results_revised.mat');
 load(RESULTS_FILE);
 params.plotsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
 
@@ -293,7 +295,11 @@ for expIdx = 1:numel(experimental_groups)
 
 
     x1 = xline(TW_start, '--', 'Color', color_stim, 'LineWidth', 1.5);
-    x2 = xline(TW_end, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    if isfinite(TW_end)
+        x2 = xline(TW_end, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    else   % no reaction times for this mouse/condition (102/20211126 is its only eWTrim + fan session)
+        x2 = plot(NaN, NaN, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    end
     xline(1.5, '--', 'Color', color_stim, 'LineWidth', 1.5);
     xline(3, '--', 'Color', color_stim, 'LineWidth', 1.5);
     yline(0, 'k--');
@@ -328,7 +334,7 @@ for expIdx = 1:numel(experimental_groups)
         'MarkerSize', 4, 'MarkerFaceColor', 'k');
 
     xline(TW_start, '--', 'Color', color_stim, 'LineWidth', 1.5);
-    xline(TW_end, '--', 'Color', color_resp, 'LineWidth', 1.5);
+    if isfinite(TW_end), xline(TW_end, '--', 'Color', color_resp, 'LineWidth', 1.5); end
     xline(1.5, '--', 'Color', color_stim, 'LineWidth', 1.5);
     yline(0, 'k--');
 
@@ -374,7 +380,7 @@ c=colorbar();
 c.Label.String = 'Go - nogo activity';
 clim([-50,50])
 xline(0,'k')
-xline(mRT,'g')
+if isfinite(mRT), xline(mRT,'g'); end
 xline(1.5,'k')
 xlabel('time [s]')
 ylabel('cells')

@@ -17,9 +17,9 @@ params.dataPath     = fullfile(params.mainPath,"0_data","external");
 params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
-params.resultsPath = 'E:\Zanchi_data\results_submitted';
+params.resultsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_patched.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_revised.mat');   % d_analysis_new_design_patch_v2.m
 
 load(RESULTS_FILE);
 params.plotsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
@@ -51,6 +51,11 @@ yLimits   = [-0.01, 0.13];
 [pooled_i_sr, pooled_i_rc, pooled_ii, ...
     BP_condition, pooledRTs_condition] = ...
     initPools(experimental_groups, info_win);
+delay_condition = struct();   % delays (s) of the pooled sessions, for the response-window marks
+for expIdx = 1:numel(experimental_groups)
+    gl = experimental_groups{expIdx}; if iscell(gl); gl = gl{1}; end
+    delay_condition.(gl) = [];
+end
 
 subjects = fieldnames(i_sr);
 for subj = 1:numel(subjects)
@@ -75,7 +80,10 @@ for subj = 1:numel(subjects)
                     i_sr, i_rc, ii, info_win, ...
                     pooled_i_sr, pooled_i_rc, pooled_ii);
                         
+                % sessions without reaction times have mRT = [] and add nothing to the median RT
                 pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition);  sessInfo.(subjLab).(sessLab).mRT(:)];
+                % delay_ms, or 630 ms when absent (tools/session_delay_ms.m)
+                delay_condition.(expCondition)(end+1) = session_delay_ms(sessInfo.(subjLab).(sessLab), subjLab, sessLab) / 1000;
 
                 % Behavior performance per condition
                 if isfield(params,'remBaselineTrials') && params.remBaselineTrials
@@ -94,7 +102,7 @@ end
 plotAllInfoPanelsFull( ...
     experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
     plot_labels, time_axe, ...
-    stim_on-1.5, stim_off-1.5, resp_on-1.5, resp_off-1.5, pooledRTs_condition, params)
+    stim_on-1.5, stim_off-1.5, resp_on-1.5, resp_off-1.5, pooledRTs_condition, params, delay_condition)
 
 %% =================== Helpers ===================
 function [pooled_i_sr, pooled_i_rc, pooled_ii, ...
@@ -132,7 +140,9 @@ end
 function plotAllInfoPanelsFull( ...
     experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
     plot_labels, time_axe, ...
-    stim_on, stim_off, resp_on, resp_off, pooled_rt, params)
+    stim_on, stim_off, resp_on, resp_off, pooled_rt, params, delays)
+% resp_on/resp_off are not used for the marks: response window = stim_off + delay of each session (+1.5 s)
+maxDelay = max(cellfun(@(f) max([0, delays.(f)]), fieldnames(delays)));
 
 stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 
@@ -321,12 +331,16 @@ for expIdx = 1:numel(experimental_groups)
     % --- Event lines
     xStimOn  = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
                 xline(stim_off,'--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xRespOn  = xline(resp_on,  ':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-                xline(resp_off,':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xMRT     = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    % response window on/off: lines, or bands over the range of delays (tools/resp_window_marks.m)
+    xRespOn  = resp_window_marks(gca, stim_off, delays.(gl), [.3 .3 .3], ':');
+    if isfinite(medianRT_condition.(gl))
+        xMRT = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    else
+        xMRT = plot(NaN, NaN, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);   % no RT: legend entry only
+    end
 
-    xlim([stim_on - 0.1, resp_off + 0.1]);
-    grid on; box off;
+    xlim([stim_on - 0.1, stim_off + maxDelay + 1.5 + 0.1]);
+    box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
 
@@ -334,7 +348,7 @@ for expIdx = 1:numel(experimental_groups)
     if expIdx == numel(experimental_groups)
         legend([hS.mainLine, hC.mainLine, hSmI.mainLine, xStimOn, xRespOn, xMRT], ...
             {'I(S;R)', 'I(R;C)', 'Pure Stimulus [I(S;R)−II]',  ...
-             'Stim on/off', 'Resp on/off', 'Median RT'}, ...
+             'Stim on/off', 'Resp on/off (band: range of delays)', 'Median RT'}, ...
             'Location',[0.83,0.41,0.26,0.25]);
     else
     end
@@ -363,19 +377,23 @@ for expIdx = 1:numel(experimental_groups)
     % --- Event lines
     xStimOn  = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
                 xline(stim_off,'--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xRespOn  = xline(resp_on,  ':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-                xline(resp_off,':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xMRT     = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    % response window on/off: lines, or bands over the range of delays (tools/resp_window_marks.m)
+    xRespOn  = resp_window_marks(gca, stim_off, delays.(gl), [.3 .3 .3], ':');
+    if isfinite(medianRT_condition.(gl))
+        xMRT = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    else
+        xMRT = plot(NaN, NaN, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);   % no RT: legend entry only
+    end
 
-    xlim([stim_on - 0.1, resp_off + 0.1]);
-    grid on; box off;
+    xlim([stim_on - 0.1, stim_off + maxDelay + 1.5 + 0.1]);
+    box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
 
     % --- Legend on first panel only
     if expIdx == numel(experimental_groups)
         legend([hS, prcLine, xStimOn, xRespOn, xMRT], ...
-            {'I(S;R)', '95th null percentile', 'Stim on/off', 'Median RT'}, ...
+            {'I(S;R)', '95th null percentile', 'Stim on/off', 'Resp on/off (band: range of delays)', 'Median RT'}, ...
             'Location',[0.83,0.41,0.26,0.25]);
     else
     end

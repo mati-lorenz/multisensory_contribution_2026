@@ -11,10 +11,11 @@ params.dataPath     = fullfile(params.mainPath,"0_data","external");
 params.neuralPath   = fullfile(params.dataPath,'citeON_Results');
 params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
-params.resultsPath = 'C:\Users\cel89\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
+params.resultsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results_revised.mat');   % b_analysis_old_design_patch.m
 load(RESULTS_FILE);
+params.plotsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
 
 %% PLOT NEURAL RESULTS
 
@@ -311,7 +312,7 @@ for expIdx = 1:numel(experimental_groups)
     end
 
     xlim([1.4-1.5, 3.1-1.5]);
-    grid on; box off;
+    box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
 
@@ -354,7 +355,7 @@ for expIdx = 1:numel(experimental_groups)
     end
 
     xlim([1.4-1.5, 3.1-1.5]);
-    grid on; box off;
+    box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
 

@@ -22,7 +22,9 @@ params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
 params.resultsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_patched.mat');
+% Revised results (d_analysis_new_design_patch_v2.m): submitted sessions + 395/0701, 0702, 0709, 0710 and
+% 398/0723, 0813 recomputed; sessInfo.delay_ms per session. 'new_design_results.mat' = submitted set.
+RESULTS_FILE = fullfile(params.resultsPath, 'new_design_results_revised.mat');
 load(RESULTS_FILE);
 params.plotsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
 
@@ -57,6 +59,7 @@ animal_id = struct(); rt_id = struct(); % [ANIMAL] animal ID of each pooled cell
 for expIdx = 1:numel(experimental_groups)
     gl = experimental_groups{expIdx}; if iscell(gl); gl = gl{1}; end
     animal_id.(gl) = strings(0,1); rt_id.(gl) = strings(0,1);
+    delays.(gl) = []; delay_id.(gl) = strings(0,1);   % delay (s) and mouse of each pooled session
 end
 
 subjects = fieldnames(i_sr);
@@ -67,7 +70,7 @@ for subj = 1:numel(subjects)
     for sess = 1:numel(sessions_subj)
         sessLab = sessions_subj{sess};
         % if startsWith(sessLab,'sess20240723'); continue; end
-        if strcmp(sessLab,'sess20240813_trim2'); continue; end
+        % if strcmp(sessLab,'sess20240813_trim2'); continue; end
         if isfield(sessInfo.(subjLab).(sessLab),'condition')
             expCondition = sessInfo.(subjLab).(sessLab).condition;
             % Map alias
@@ -85,6 +88,9 @@ for subj = 1:numel(subjects)
                 pooledRTs_condition.(expCondition) = [pooledRTs_condition.(expCondition);  sessInfo.(subjLab).(sessLab).mRT(:)];
                 animal_id.(expCondition) = [animal_id.(expCondition); repmat(string(subjLab), size(i_sr.(subjLab).(sessLab),1), 1)]; % [ANIMAL]
                 rt_id.(expCondition) = [rt_id.(expCondition); repmat(string(subjLab), numel(sessInfo.(subjLab).(sessLab).mRT), 1)];   % [ANIMAL]
+                % delay_ms, or 630 ms when absent (tools/session_delay_ms.m)
+                delays.(expCondition)(end+1)   = session_delay_ms(sessInfo.(subjLab).(sessLab), subjLab, sessLab) / 1000;
+                delay_id.(expCondition)(end+1) = string(subjLab);
 
                 % Behavior performance per condition
                 if isfield(params,'remBaselineTrials') && params.remBaselineTrials
@@ -116,7 +122,7 @@ for u = 1:numel(units)
         experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
         plot_labels, time_axe, ...
         stim_on-1.5, stim_off-1.5, resp_on-1.5, resp_off-1.5, pooledRTs_condition, params, ...
-        animal_id, rt_id, unit)
+        animal_id, rt_id, unit, delays, delay_id)
 end
 
 %% =================== Helpers ===================
@@ -156,7 +162,10 @@ function plotAllInfoPanelsFull( ...
     experimental_groups, pooled_i_sr, pooled_i_rc, pooled_ii, ...
     plot_labels, time_axe, ...
     stim_on, stim_off, resp_on, resp_off, pooled_rt, params, ...
-    animal_id, rt_id, unit)  % [ANIMAL]
+    animal_id, rt_id, unit, delays, delay_id)  % [ANIMAL]
+% Response window: one line at onset/offset if all sessions of a panel have the same delay, shaded bands
+% over the range of onsets/offsets otherwise (eW: 630 and 730 ms). See resp_window_marks.m.
+maxDelay = max(cellfun(@(f) max([0, delays.(f)]), fieldnames(delays)));
 
 stats_to_use = 'permutation'; % either 'ttest' or 'permutation'
 if unit == "animals", stats_to_use = 'ttest'; end % [ANIMAL] random effects: n = animals
@@ -367,11 +376,15 @@ for expIdx = 1:numel(experimental_groups)
     % --- Event lines
     xStimOn  = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
                 xline(stim_off,'--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xRespOn  = xline(resp_on,  ':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-                xline(resp_off,':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xMRT     = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    d_u = delays.(gl); if unit ~= "animals", d_u = d_u(delay_id.(gl) == unit); end
+    xRespOn  = resp_window_marks(gca, stim_off, d_u, [.3 .3 .3], ':');
+    if isfinite(medianRT_condition.(gl))
+        xMRT = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    else   % no reaction times for this mouse/condition: no line (legend entry kept)
+        xMRT = plot(NaN, NaN, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    end
 
-    xlim([stim_on - 0.1, resp_off + 0.1]);
+    xlim([stim_on - 0.1, stim_off + maxDelay + 1.5 + 0.1]);
     grid on; box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
@@ -380,7 +393,7 @@ for expIdx = 1:numel(experimental_groups)
     if expIdx == numel(experimental_groups)
         legend([hS.mainLine, hC.mainLine, hSmI.mainLine, xStimOn, xRespOn, xMRT], ...
             {'I(S;R)', 'I(R;C)', 'Pure Stimulus [I(S;R)−II]',  ...
-             'Stim on/off', 'Resp on/off', 'Median RT'}, ...
+             'Stim on/off', 'Resp on/off (band: range of delays)', 'Median RT'}, ...
             'Location',[0.83,0.41,0.26,0.25]);
     else
     end
@@ -409,11 +422,15 @@ for expIdx = 1:numel(experimental_groups)
     % --- Event lines
     xStimOn  = xline(stim_on,  '--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
                 xline(stim_off,'--', 'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xRespOn  = xline(resp_on,  ':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-                xline(resp_off,':',  'Color',[.3 .3 .3], 'LineWidth',1.5);
-    xMRT     = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    d_u = delays.(gl); if unit ~= "animals", d_u = d_u(delay_id.(gl) == unit); end
+    xRespOn  = resp_window_marks(gca, stim_off, d_u, [.3 .3 .3], ':');
+    if isfinite(medianRT_condition.(gl))
+        xMRT = xline(medianRT_condition.(gl) - 1.5, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    else   % no reaction times for this mouse/condition: no line (legend entry kept)
+        xMRT = plot(NaN, NaN, '--', 'Color',[.2 .7 .2], 'LineWidth',1.5);
+    end
 
-    xlim([stim_on - 0.1, resp_off + 0.1]);
+    xlim([stim_on - 0.1, stim_off + maxDelay + 1.5 + 0.1]);
     grid on; box off;
     xlabel('Time [s]'); ylabel('Information [bits]');
     title(plot_labels{expIdx});
@@ -421,7 +438,7 @@ for expIdx = 1:numel(experimental_groups)
     % --- Legend on first panel only
     if expIdx == numel(experimental_groups)
         legend([hS, prcLine, xStimOn, xRespOn, xMRT], ...
-            {'I(S;R)', '95th null percentile', 'Stim on/off', 'Median RT'}, ...
+            {'I(S;R)', '95th null percentile', 'Stim on/off', 'Resp on/off (band: range of delays)', 'Median RT'}, ...
             'Location',[0.83,0.41,0.26,0.25]);
     else
     end

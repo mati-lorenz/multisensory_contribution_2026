@@ -13,7 +13,7 @@ params.behaviorPath = fullfile(params.dataPath,'Behavior_Data');
 % params.resultsPath  = fullfile(params.mainPath,'2_results');
 params.resultsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\2_results';
 
-RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results.mat');
+RESULTS_FILE = fullfile(params.resultsPath, 'old_design_results_revised.mat');
 load(RESULTS_FILE);
 params.plotsPath = 'C:\Users\User\MIT Dropbox\Marco Celotto\Various\Zanchi\plots\';
 

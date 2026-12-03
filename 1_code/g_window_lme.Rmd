@@ -1,0 +1,238 @@
+---
+title: "Window LMEs: per-cell window means, mice as replicates"
+output:
+  html_document:
+    df_print: paged
+---
+
+Input: `window_means.csv` from `f_export_window_means.m` (one row per cell x window x quantity).
+
+For every design x measure x window x condition x quantity, the population mean (intercept) is tested
+with a linear mixed model, cells as samples:
+
+* m1: `value ~ 1 + (1|mouse)`
+* m2: `value ~ 1 + (1|mouse) + (1|mouse:session)`
+
+`(1|mouse)` is always included (mice are the unit of replication). The session term (session nested in
+mouse) captures what the cells of one session share: fluctuations over the same trials (PMT/brightness,
+neuropil, motion, arousal, licking), the same trial counts and Go/No-go balance (residual sampling bias of
+the information), the same field of view and the same behavioural performance.
+
+Selection: BIC of maximum-likelihood fits (lowest wins; models that fail to converge are excluded; a
+singular fit is allowed and flagged). The selected model is refitted with REML and its intercept tested
+with Satterthwaite df (lmerTest): one-sided (> 0) for information, two-sided for Go - No-go.
+Each row also reports m1 (comparable with the earlier hb_lme results) and a t-test on the mouse means.
+
+```{r setup, message = FALSE}
+rm(list = ls())
+library(lme4)
+library(lmerTest)
+library(dplyr)
+library(ggplot2)
+
+# ---- paths ----------------------------------------------------------------
+results_dir <- "C:/Users/User/MIT Dropbox/Marco Celotto/Various/Zanchi/2_results"
+plots_dir   <- "C:/Users/User/MIT Dropbox/Marco Celotto/Various/Zanchi/plots/window_lme"
+csv_in      <- file.path(results_dir, "window_means.csv")
+csv_out     <- file.path(results_dir, "window_lme_summary.csv")
+dir.create(plots_dir, showWarnings = FALSE, recursive = TRUE)
+
+d <- read.csv(csv_in, stringsAsFactors = FALSE)
+stopifnot(all(c("design", "measure", "quantity", "condition", "mouse", "session", "window", "value") %in% names(d)))
+stopifnot(all(is.finite(d$value)))
+
+cond_levels   <- c("eW", "eWTrim", "eW + fan ipsi", "eWTrim + fan ipsi", "eWTrim + mmz")
+window_levels <- c("preRT", "postRT", "stim", "resp")
+window_names  <- c(preRT = "Stimulus onset to median RT", postRT = "Median RT to stimulus end",
+                   stim = "Stimulus (0-1.5 s)", resp = "Response window")
+quant_levels  <- c("S", "C", "SmI", "GoNoGo")
+quant_names   <- c(S = "I(S;R)", C = "I(R;C)", SmI = "I(S;R)\u2212II", GoNoGo = "Go \u2212 No-go")
+
+d <- d %>% mutate(condition = factor(condition, levels = intersect(cond_levels, unique(condition))),
+                  window    = factor(window,    levels = intersect(window_levels, unique(window))),
+                  quantity  = factor(quantity,  levels = intersect(quant_levels,  unique(quantity))),
+                  mouse     = factor(mouse),
+                  session   = factor(session))       # session IDs are mouse/session: unique across mice
+d %>% distinct(design, condition, mouse, session) %>% count(design, condition, name = "sessions") %>%
+  left_join(d %>% distinct(design, condition, mouse) %>% count(design, condition, name = "mice"),
+            by = c("design", "condition"))
+```
+
+### Model fitting and selection
+
+```{r models}
+models <- list(
+  m1 = value ~ 1 + (1 | mouse),
+  m2 = value ~ 1 + (1 | mouse) + (1 | mouse:session)
+)
+
+# singular fits are allowed (flagged separately); only real convergence failures exclude a model
+ctrl <- lmerControl(check.conv.singular = "ignore")
+
+fit_safe <- function(f, dd, REML) {
+  tryCatch(lmerTest::lmer(f, data = dd, REML = REML, control = ctrl),
+           error = function(e) { message("  failed: ", deparse(f), ": ", conditionMessage(e)); NULL })
+}
+converged <- function(m) !is.null(m) && is.null(m@optinfo$conv$lme4$messages)
+
+intercept_test <- function(m, tail) {
+  co <- summary(m)$coefficients["(Intercept)", ]
+  est <- unname(co["Estimate"]); se <- unname(co["Std. Error"]); df <- unname(co["df"]); tv <- unname(co["t value"])
+  p <- if (tail == "greater") pt(tv, df, lower.tail = FALSE) else 2 * pt(abs(tv), df, lower.tail = FALSE)
+  vc <- as.data.frame(VarCorr(m))
+  sdg <- function(g) { v <- vc$sdcor[vc$grp == g]; if (length(v)) v else NA_real_ }
+  data.frame(est = est, se = se, df = df, t = tv, p = p,
+             ci_lo = est - qt(0.975, df) * se, ci_hi = est + qt(0.975, df) * se,
+             sd_mouse = sdg("mouse"), sd_session = sdg("mouse:session"), sd_res = sdg("Residual"))
+}
+
+fit_comparison <- function(dd) {
+  tail  <- if (dd$measure[1] == "info") "greater" else "two.sided"
+  mm    <- tapply(dd$value, droplevels(dd$mouse), mean)
+  out   <- data.frame(design = dd$design[1], measure = dd$measure[1], window = dd$window[1],
+                      condition = dd$condition[1], quantity = dd$quantity[1], tail = tail,
+                      n_mice = length(mm), n_sessions = n_distinct(dd$session), n_cells = nrow(dd),
+                      mean_mouse_means = mean(mm), sem_mouse_means = sd(mm) / sqrt(length(mm)))
+  out$p_mouse_means <- if (length(mm) >= 2) t.test(mm, mu = 0, alternative = tail)$p.value else NA_real_
+  if (length(mm) < 2) { out$selected <- NA; out$note <- "fewer than 2 mice: no LME"; return(out) }
+
+  ml   <- lapply(models, fit_safe, dd = dd, REML = FALSE)
+  ok   <- sapply(ml, converged)
+  bic  <- sapply(ml, function(m) if (is.null(m)) NA_real_ else BIC(m))
+  out$BIC_m1 <- bic["m1"]; out$BIC_m2 <- bic["m2"]
+  out$dBIC_m1_minus_m2 <- bic["m1"] - bic["m2"]          # > 0: the session term is preferred
+  out$converged <- paste(names(ok)[ok], collapse = ",")
+  if (!any(ok)) { out$selected <- NA; out$note <- "no model converged"; return(out) }
+  sel <- names(which.min(bic[ok]))
+  out$selected <- sel
+
+  reml_sel <- fit_safe(models[[sel]], dd, REML = TRUE)
+  reml_m1  <- if (sel == "m1") reml_sel else fit_safe(models$m1, dd, REML = TRUE)
+  r  <- intercept_test(reml_sel, tail)
+  r1 <- intercept_test(reml_m1,  tail)
+  out <- cbind(out, r, setNames(r1[c("est", "se", "df", "p")], c("m1_est", "m1_se", "m1_df", "m1_p")))
+  out$singular <- isSingular(reml_sel)
+  out$note <- if (is.finite(r$sd_mouse) && r$sd_mouse < 1e-6 * r$sd_res)
+    "mouse variance 0: test leans on sessions/cells, see p_mouse_means" else ""
+  out
+}
+
+groups <- split(d, list(d$design, d$measure, d$window, d$condition, d$quantity), drop = TRUE)
+res <- bind_rows(lapply(groups, fit_comparison)) %>%
+  arrange(design, measure, window, condition, quantity)
+rownames(res) <- NULL
+write.csv(res, csv_out, row.names = FALSE)
+
+res %>% select(design, measure, window, condition, quantity, n_mice, n_sessions, n_cells,
+               dBIC_m1_minus_m2, selected, est, df, p, m1_p, p_mouse_means, sd_mouse, sd_session, note)
+```
+
+### Comparison with the earlier hb_lme results (m1)
+
+The earlier bars used: new design 0-1.5 s (same as `stim` here); old design 0 s to the median RT of each
+mouse (here `preRT` uses each session's median RT, so it is comparable, not identical). Differences also come
+from the sessions added since then and from the recomputed shuffles of the recomputed sessions.
+
+```{r compare_old}
+old_files <- c(info.new  = "lme_window_info_new_design_hierarchical_mouseW_2lev.csv",
+               trace.new = "lme_window_traces_new_design_hierarchical_mouseW_2lev.csv",
+               info.old  = "lme_window_info_old_design_hierarchical_mouseW_2lev.csv",
+               trace.old = "lme_window_traces_old_design_hierarchical_mouseW_2lev.csv")
+old_quant <- function(q) ifelse(q == "I(S;R)", "S", ifelse(q == "I(R;C)", "C",
+                         ifelse(startsWith(q, "Pure"), "SmI", ifelse(q == "Go - No-go", "GoNoGo", NA))))
+cmp <- bind_rows(lapply(names(old_files), function(k) {
+  f <- file.path(results_dir, old_files[[k]])
+  if (!file.exists(f)) return(NULL)
+  o <- read.csv(f, stringsAsFactors = FALSE, check.names = FALSE)
+  key <- strsplit(k, ".", fixed = TRUE)[[1]]
+  data.frame(measure = key[1], design = key[2], condition = o$condition, quantity = old_quant(o$quantity),
+             window = ifelse(key[2] == "new", "stim", "preRT"),
+             old_n_cells = o$nCells, old_est = o$estimate, old_df = o$df, old_p = o$p)
+}))
+if (nrow(cmp)) {
+  res %>% mutate(window = as.character(window), condition = as.character(condition),
+                 quantity = as.character(quantity)) %>%
+    inner_join(cmp, by = c("design", "measure", "window", "condition", "quantity")) %>%
+    select(design, measure, window, condition, quantity, n_cells, old_n_cells, m1_est, old_est,
+           m1_df, old_df, m1_p, old_p)
+}
+```
+
+### Bar plots
+
+Bars: mean of the mouse means +/- SEM across mice. Dots: mice (same colour and marker in every figure of a
+design). Label: significance and p of the selected model (`[m2]` when the session term was selected).
+
+```{r plots, fig.width = 11, fig.height = 7}
+quant_cols <- c(S = "#3373CC", C = "#CC3333", SmI = "#59B3E6", GoNoGo = "#595959")
+mat_lines  <- c("#0072BD", "#D95319", "#EDB120", "#7E2F8E", "#77AC30", "#4DBEEE", "#A2142F")
+lighten    <- function(h) { v <- col2rgb(h) / 255 * 0.75 + 0.25; rgb(v[1], v[2], v[3]) }
+mouse_pch  <- c(21, 22, 24, 23, 25)
+stars_of   <- function(p) ifelse(is.na(p), "n.a.", ifelse(p < 0.001, "***", ifelse(p < 0.01, "**",
+                         ifelse(p < 0.05, "*", "n.s."))))
+
+plot_bars <- function(des, meas) {
+  dd <- d %>% filter(design == des, measure == meas) %>% droplevels()
+  if (!nrow(dd)) return(invisible(NULL))
+  mice <- levels(dd$mouse)
+  mcol <- setNames(sapply(rep_len(mat_lines, length(mice)), lighten), mice)
+  mpch <- setNames(rep_len(mouse_pch, length(mice)), mice)
+  mlab <- setNames(sub("subject", "mouse ", mice), mice)
+
+  # x positions: quantities within a condition panel (info), conditions within a window panel (trace)
+  xvar <- if (meas == "info") "quantity" else "condition"
+  mm <- dd %>% group_by(window, condition, quantity, mouse) %>% summarise(y = mean(value), .groups = "drop") %>%
+    mutate(x = as.integer(.data[[xvar]]))
+  mm <- mm %>% group_by(window, condition, quantity) %>%
+    mutate(A = n(), a = rank(as.integer(mouse)), xj = x + 0.22 * ((a - (A + 1) / 2) / pmax(A - 1, 1))) %>% ungroup()
+  bars <- mm %>% group_by(window, condition, quantity, x) %>%
+    summarise(m = mean(y), sem = if (n() > 1) sd(y) / sqrt(n()) else NA_real_, top = max(y), .groups = "drop") %>%
+    left_join(res %>% filter(design == des, measure == meas) %>%
+                select(window, condition, quantity, p, selected), by = c("window", "condition", "quantity")) %>%
+    mutate(top = pmax(top, m + ifelse(is.na(sem), 0, sem)),
+           lab = paste0(stars_of(p), "\np=", formatC(p, digits = 2, format = "g"),
+                        ifelse(!is.na(selected) & selected == "m2", " [m2]", "")))
+  rng  <- range(c(0, mm$y, bars$m - bars$sem, bars$m + bars$sem), na.rm = TRUE); span <- diff(rng)
+  ylim <- c(rng[1] - 0.08 * span, rng[2] + 0.30 * span)
+  nm <- dd %>% distinct(condition, mouse) %>% count(condition)
+  cond_lab <- setNames(paste0(nm$condition, " (", nm$n, " mice)"), nm$condition)
+
+  g <- ggplot()
+  for (q in levels(dd$quantity)) {
+    bq <- bars %>% filter(quantity == q)
+    col <- quant_cols[[q]]
+    g <- g + geom_col(data = bq, aes(x = x, y = m), width = 0.6, fill = col, colour = col, alpha = 0.35, linewidth = 0.4)
+  }
+  g <- g +
+    geom_errorbar(data = bars, aes(x = x, ymin = m - sem, ymax = m + sem), width = 0.15, linewidth = 0.4) +
+    geom_point(data = mm, aes(x = xj, y = y, fill = mouse, shape = mouse), size = 2.2, colour = "black", stroke = 0.4) +
+    geom_text(data = bars, aes(x = x, y = top + 0.04 * span, label = lab), vjust = 0, size = 2.6, lineheight = 0.9) +
+    geom_hline(yintercept = 0, linewidth = 0.4) +
+    scale_fill_manual(values = mcol, labels = mlab, name = NULL) +
+    scale_shape_manual(values = mpch, labels = mlab, name = NULL) +
+    coord_cartesian(ylim = ylim) +
+    theme_classic(base_size = 10) +
+    theme(strip.background = element_blank(), strip.text = element_text(size = 9),
+          axis.text.x = element_text(angle = 30, hjust = 1), legend.key.size = unit(0.4, "cm"))
+  if (meas == "info") {
+    g <- g + facet_grid(window ~ condition, labeller = labeller(window = window_names, condition = cond_lab)) +
+      scale_x_continuous(breaks = seq_along(levels(dd$quantity)), labels = quant_names[levels(dd$quantity)]) +
+      labs(x = NULL, y = "Information [bits]")
+    w <- 2.6 * nlevels(dd$condition) + 1.6; h <- 3.2 * nlevels(dd$window)
+  } else {
+    g <- g + facet_wrap(~ window, nrow = 1, labeller = labeller(window = window_names)) +
+      scale_x_continuous(breaks = seq_along(levels(dd$condition)), labels = cond_lab[levels(dd$condition)]) +
+      labs(x = NULL, y = "Go \u2212 No-go \u0394F/F0 [%]")
+    w <- 3.2 * nlevels(dd$window) + 1.6; h <- 3.6
+  }
+  g <- g + labs(title = paste0(ifelse(des == "old", "First task", "Second task"),
+                               ": bars = mean \u00b1 SEM across mice, dots = mice, p = selected LME"))
+  print(g)
+  fn <- file.path(plots_dir, paste0("window_bars_", meas, "_", des, "_design"))
+  ggsave(paste0(fn, ".png"), g, width = w, height = h, dpi = 300)
+  ggsave(paste0(fn, ".pdf"), g, width = w, height = h, device = cairo_pdf)
+  invisible(g)
+}
+
+for (des in unique(d$design)) for (meas in unique(d$measure)) plot_bars(des, meas)
+```
